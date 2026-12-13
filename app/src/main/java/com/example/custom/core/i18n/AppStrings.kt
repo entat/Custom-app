@@ -15,6 +15,10 @@ data class AppStrings(
     val languageHebrew: String,
     val languageEnglish: String,
     val languageSystem: String,
+    val themeSectionTitle: String,
+    val themeSystem: String,
+    val themeLight: String,
+    val themeDark: String,
     val close: String,
     val fixDefaultAction: String,
 
@@ -269,6 +273,10 @@ data class AppStrings(
             languageHebrew = "עברית",
             languageEnglish = "English (אנגלית)",
             languageSystem = "לפי שפת המכשיר",
+            themeSectionTitle = "ערכת נושא (תצוגה)",
+            themeSystem = "לפי מערכת ההפעלה",
+            themeLight = "מצב בהיר (Light)",
+            themeDark = "מצב כהה (Dark)",
             close = "סגור",
             fixDefaultAction = "הגדר",
 
@@ -520,6 +528,10 @@ data class AppStrings(
             languageHebrew = "עברית (Hebrew)",
             languageEnglish = "English",
             languageSystem = "Device Default",
+            themeSectionTitle = "App Theme",
+            themeSystem = "System Default",
+            themeLight = "Light Mode",
+            themeDark = "Dark Mode",
             close = "Close",
             fixDefaultAction = "Fix",
 

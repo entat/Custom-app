@@ -102,9 +102,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LanguageRepository.load(this)
+        com.example.custom.ui.theme.ThemePrefs.load(this)
         enableEdgeToEdge()
         setContent {
-            CustomHubTheme {
+            val themeMode by com.example.custom.ui.theme.ThemePrefs.themeMode.collectAsState()
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkTheme = when (themeMode) {
+                1 -> false
+                2 -> true
+                else -> systemDark
+            }
+
+            CustomHubTheme(darkTheme = darkTheme) {
                 val currentLang by LanguageRepository.language.collectAsState()
                 val strings = remember(currentLang) { AppStrings.forLanguage(currentLang) }
                 val layoutDir = remember(currentLang) { LanguageRepository.layoutDirection(currentLang) }
@@ -333,11 +342,20 @@ private fun AppSettingsDialog(
     onOpenSetupGuide: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
-    val options = listOf(
+    val themeMode by com.example.custom.ui.theme.ThemePrefs.themeMode.collectAsState()
+
+    val langOptions = listOf(
         AppLanguage.HEBREW to strings.languageHebrew,
         AppLanguage.ENGLISH to strings.languageEnglish,
         AppLanguage.SYSTEM to strings.languageSystem
+    )
+
+    val themeOptions = listOf(
+        0 to strings.themeSystem,
+        1 to strings.themeLight,
+        2 to strings.themeDark
     )
 
     AlertDialog(
@@ -361,19 +379,22 @@ private fun AppSettingsDialog(
             Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = strings.languageSectionTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
-                options.forEach { (lang, label) ->
+                langOptions.forEach { (lang, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectLanguage(lang) }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -381,10 +402,35 @@ private fun AppSettingsDialog(
                             onClick = { onSelectLanguage(lang) }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.themeSectionTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                themeOptions.forEach { (mode, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { com.example.custom.ui.theme.ThemePrefs.setThemeMode(context, mode) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = themeMode == mode,
+                            onClick = { com.example.custom.ui.theme.ThemePrefs.setThemeMode(context, mode) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
                 OutlinedButton(
                     onClick = onOpenSetupGuide,
                     modifier = Modifier.fillMaxWidth(),
