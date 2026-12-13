@@ -1,0 +1,119 @@
+package com.example.custom.features.facebook
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * Displays a full-screen overlay when Facebook is accessed after the daily limit is reached.
+ * Owned by [FacebookAccessibilityDelegate] and cleaned up on service destroy.
+ */
+class FacebookBlockerOverlay(private val appContext: Context) {
+    private var overlayView: View? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun show(sourceLabel: String, limitMinutes: Int, onDismissToHome: () -> Unit) {
+        if (!Settings.canDrawOverlays(appContext)) return
+        mainHandler.post {
+            if (overlayView != null) return@post
+            val wm = appContext.getSystemService(WindowManager::class.java) ?: return@post
+
+            val container = LinearLayout(appContext).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(Color.parseColor("#EE10141C"))
+                setPadding(64, 64, 64, 64)
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+
+            val card = LinearLayout(appContext).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(56, 56, 56, 56)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#1E2430"))
+                    cornerRadius = 48f
+                }
+            }
+
+            val title = TextView(appContext).apply {
+                text = "הזמן היומי בפייסבוק הסתיים"
+                textSize = 22f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+
+            val message = "הגעת למגבלה היומית של $limitMinutes דקות.\nהגישה דרך $sourceLabel נחסמה עד חצות."
+            val subtitle = TextView(appContext).apply {
+                text = message
+                textSize = 15f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                gravity = Gravity.CENTER
+                setPadding(0, 24, 0, 40)
+            }
+
+            val button = Button(appContext).apply {
+                text = "חזור למסך הבית"
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                setPadding(48, 24, 48, 24)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B82F6"))
+                    cornerRadius = 28f
+                }
+                setOnClickListener {
+                    dismiss()
+                    onDismissToHome()
+                }
+            }
+
+            card.addView(title)
+            card.addView(subtitle)
+            card.addView(button)
+            container.addView(card)
+
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                PixelFormat.TRANSLUCENT
+            )
+
+            runCatching {
+                wm.addView(container, params)
+                overlayView = container
+            }
+        }
+    }
+
+    fun dismiss() {
+        mainHandler.post {
+            val view = overlayView ?: return@post
+            val wm = appContext.getSystemService(WindowManager::class.java)
+            runCatching { wm?.removeViewImmediate(view) }
+            overlayView = null
+        }
+    }
+}

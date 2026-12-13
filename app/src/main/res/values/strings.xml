@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Custom Hub</string>
+    <string name="accessibility_service_label">Custom Hub – ניטור והגבלת אפליקציות</string>
+    <string name="accessibility_service_description">מאפשר ל-Custom Hub לזהות כניסות לפייסבוק (באפליקציה, בדפדפנים ובדפדפנים פנימיים בתוך אפליקציות כמו Messenger) ולהגביל את השימוש היומי ל-10 דקות.</string>
+</resources>

@@ -1,0 +1,15 @@
+package com.example.custom
+
+import android.app.Application
+import com.example.custom.core.notifications.NotificationHelper
+import com.example.custom.core.plugin.FeatureRegistry
+import com.example.custom.core.system.ShizukuHelper
+
+class CustomApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        NotificationHelper.ensureChannels(this)
+        ShizukuHelper.init()
+        FeatureRegistry.onAppStart(this)
+    }
+}
