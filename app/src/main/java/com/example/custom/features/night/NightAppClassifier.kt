@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import com.example.custom.core.i18n.AppStrings
 import java.util.Locale
@@ -157,7 +158,7 @@ object NightAppClassifier {
         strings: AppStrings = AppStrings.forContext(context)
     ): List<ClassifiedApp> {
         val pm = context.packageManager
-        val launcherPkgs = queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        val launcherPkgs = navigationPackages(pm)
         val browserPkgs = queryPackagesForIntent(
             pm,
             Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
@@ -189,10 +190,8 @@ object NightAppClassifier {
 
         return apps
             .filter { appInfo ->
-                val isUserApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
                 appInfo.packageName != context.packageName &&
-                    (isUserApp ||
-                        appInfo.packageName in launchablePkgs ||
+                    (appInfo.packageName in launchablePkgs ||
                         appInfo.packageName in browserPkgs ||
                         appInfo.packageName in dialerPkgs ||
                         appInfo.packageName in smsPkgs)
@@ -219,7 +218,7 @@ object NightAppClassifier {
                     strings = strings
                 )
 
-                val isLockedSafe = disposition == AppNightDisposition.ALWAYS_SYSTEM_SAFE
+                val isLockedSafe = disposition == AppNightDisposition.ALWAYS_SYSTEM_SAFE || !NightBlockPolicy.canTarget(pkg in launchablePkgs)
                 val effectiveAllowed = when {
                     isLockedSafe -> true
                     pkg in config.customAllowedPackages -> true
@@ -247,13 +246,17 @@ object NightAppClassifier {
         if (packageName.isBlank()) return true to ""
         val strings = AppStrings.forContext(context)
         val pm = context.packageManager
-        val launcherPkgs = queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        val launcherPkgs = navigationPackages(pm)
         val imePkgs = runCatching {
             context.getSystemService(InputMethodManager::class.java)
                 ?.enabledInputMethodList?.map { it.packageName }?.toSet().orEmpty()
         }.getOrDefault(emptySet())
 
         if (isAlwaysSystemSafe(packageName, context.packageName, launcherPkgs, imePkgs)) {
+            return true to strings.nightReasonSystemSafe
+        }
+        val launchable = packageName in queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
+        if (!NightBlockPolicy.canTarget(launchable)) {
             return true to strings.nightReasonSystemSafe
         }
         if (packageName in config.customAllowedPackages) {
@@ -305,12 +308,24 @@ object NightAppClassifier {
         return (disposition != AppNightDisposition.DISTRACTING_BLOCKED) to reason
     }
 
+    private fun navigationPackages(pm: PackageManager): Set<String> =
+        queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) +
+            listOf(Settings.ACTION_SETTINGS, Settings.ACTION_ACCESSIBILITY_SETTINGS, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .flatMap { action ->
+                    val intent = Intent(action).apply {
+                        if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+                            data = android.net.Uri.parse("package:android")
+                        }
+                    }
+                    queryPackagesForIntent(pm, intent, systemOnly = true)
+                }
+
     private var cachedQueryTime = 0L
     private val packageQueryCache = mutableMapOf<String, Set<String>>()
 
-    private fun queryPackagesForIntent(pm: PackageManager, intent: Intent): Set<String> {
+    private fun queryPackagesForIntent(pm: PackageManager, intent: Intent, systemOnly: Boolean = false): Set<String> {
         val now = System.currentTimeMillis()
-        val key = "${intent.action}_${intent.categories?.sorted()?.joinToString(",")}_${intent.data}"
+        val key = "${systemOnly}_${intent.action}_${intent.categories?.sorted()?.joinToString(",")}_${intent.data}"
         synchronized(packageQueryCache) {
             if (now - cachedQueryTime < 30_000L) {
                 packageQueryCache[key]?.let { return it }
@@ -327,7 +342,11 @@ object NightAppClassifier {
                 @Suppress("DEPRECATION")
                 pm.queryIntentActivities(intent, 0)
             }
-            resolved.mapNotNull { it.activityInfo?.packageName }.toSet()
+            resolved.mapNotNull { result ->
+                val info = result.activityInfo ?: return@mapNotNull null
+                val flags = info.applicationInfo.flags
+                info.packageName.takeIf { !systemOnly || (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0 }
+            }.toSet()
         }.getOrDefault(emptySet())
 
         synchronized(packageQueryCache) {

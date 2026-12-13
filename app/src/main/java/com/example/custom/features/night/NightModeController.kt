@@ -6,20 +6,26 @@ import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object NightModeController {
+    private val transition = Mutex()
 
-    suspend fun enterNightMode(context: Context): String {
+    suspend fun enterNightMode(context: Context): String = transition.withLock {
         val cfg = NightModeRepository.load(context)
         val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
         val actions = mutableListOf<String>()
+
+        if (!cfg.enabled || !cfg.shouldRunScheduled()) return@withLock ""
 
         if (cfg.forceStopWithShizuku && useShizuku) {
             val classified = NightAppClassifier.scanInstalledApps(context, cfg, strings)
             val toStop = classified.filter { !it.effectiveAllowed && !it.isSystemSafeLocked }
             if (toStop.isNotEmpty()) {
                 toStop.chunked(25).forEach { chunk ->
+                    if (!NightModeRepository.load(context).shouldRunScheduled()) return@withLock ""
                     val cmd = chunk.joinToString("; ") { app ->
                         "am force-stop ${app.packageName}"
                     }
@@ -29,6 +35,7 @@ object NightModeController {
             }
         }
 
+        if (!NightModeRepository.load(context).shouldRunScheduled()) return@withLock ""
         if (cfg.enableGrayscaleAtNight && useShizuku) {
             ShizukuHelper.runShellCommand(
                 context,
@@ -54,22 +61,22 @@ object NightModeController {
         NightModeRepository.update(context) {
             it.copy(isNightSessionActive = true, lastActionSummary = summary)
         }
-        return summary
+        summary
     }
 
-    suspend fun exitNightMode(context: Context): String {
+    suspend fun exitNightMode(context: Context): String = transition.withLock {
         val cfg = NightModeRepository.load(context)
         val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
 
-        if (cfg.enableGrayscaleAtNight && useShizuku) {
+        if (cfg.isNightSessionActive && cfg.enableGrayscaleAtNight && useShizuku) {
             ShizukuHelper.runShellCommand(
                 context,
                 "settings put secure accessibility_display_daltonizer_enabled 0"
             )
         }
 
-        if (cfg.enableDndAtNight && PermissionHelper.hasNotificationPolicyAccess(context)) {
+        if (cfg.isNightSessionActive && cfg.enableDndAtNight && PermissionHelper.hasNotificationPolicyAccess(context)) {
             runCatching {
                 context.getSystemService(NotificationManager::class.java)
                     ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
@@ -80,6 +87,6 @@ object NightModeController {
         NightModeRepository.update(context) {
             it.copy(isNightSessionActive = false, lastActionSummary = summary)
         }
-        return summary
+        summary
     }
 }

@@ -3,6 +3,7 @@ package com.example.custom.features.night
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -71,7 +73,10 @@ object NightSleepModeFeature : FeaturePlugin {
         NightModeRepository.load(context).enabled
 
     override fun setEnabled(context: Context, enabled: Boolean) {
-        NightModeRepository.update(context) { it.copy(enabled = enabled) }
+        if (!enabled) NightModeRepository.release(context)
+        NightModeRepository.update(context) {
+            it.copy(enabled = enabled, releasedUntilMillis = if (enabled) 0L else it.releasedUntilMillis)
+        }
         NightModeScheduler.scheduleNext(context)
     }
 
@@ -97,11 +102,13 @@ object NightSleepModeFeature : FeaturePlugin {
         ) { cfg, serviceRunning, lang ->
             val strings = AppStrings.forLanguage(lang)
             val windowText = "${NightModeConfig.formatMinutes(cfg.startMinutesOfDay)}–${NightModeConfig.formatMinutes(cfg.endMinutesOfDay)}"
-            val inWindowNow = cfg.enabled && cfg.isCurrentlyNightWindow()
+            val inWindowNow = cfg.shouldEnforce()
             val badge = when {
                 !cfg.enabled -> strings.nightStatusOff
                 !PermissionHelper.isAccessibilityServiceEnabled(context) -> strings.nightStatusNeedsAcc
+                cfg.isTesting(android.os.SystemClock.elapsedRealtime()) -> strings.nightTestStatus
                 inWindowNow -> strings.nightStatusActiveNow(windowText)
+                cfg.isCurrentlyNightWindow() && cfg.releasedUntilMillis > System.currentTimeMillis() -> strings.nightReleasedStatus
                 else -> strings.nightStatusScheduled(windowText)
             }
             val summary = if (inWindowNow) {
@@ -127,7 +134,6 @@ object NightSleepModeFeature : FeaturePlugin {
     ): List<RequirementCheck> {
         val accessibilityOk = serviceRunning || PermissionHelper.isAccessibilityServiceEnabled(context)
         val exactAlarmOk = PermissionHelper.canScheduleExactAlarms(context)
-        val overlayOk = PermissionHelper.canDrawOverlays(context)
         val shizukuReady = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
 
         return listOf(
@@ -148,15 +154,6 @@ object NightSleepModeFeature : FeaturePlugin {
                 isRequired = true,
                 actionLabel = strings.nightReqExactBtn,
                 onFixClick = { PermissionHelper.openExactAlarmSettings(it) }
-            ),
-            RequirementCheck(
-                id = "night_overlay",
-                title = strings.nightReqOverlayTitle,
-                description = strings.nightReqOverlayDesc,
-                isSatisfied = overlayOk,
-                isRequired = false,
-                actionLabel = strings.nightReqOverlayBtn,
-                onFixClick = { PermissionHelper.openOverlaySettings(it) }
             ),
             RequirementCheck(
                 id = "night_shizuku",
@@ -181,6 +178,13 @@ object NightSleepModeFeature : FeaturePlugin {
         val cfg by NightModeRepository.state.collectAsState()
         val strings = LocalAppStrings.current
         val scope = rememberCoroutineScope()
+        val serviceRunning by HubAccessibilityService.isRunning.collectAsState()
+        LaunchedEffect(cfg.testUntilElapsedMillis) {
+            if (cfg.testUntilElapsedMillis != 0L) {
+                delay((cfg.testUntilElapsedMillis - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                NightModeRepository.load(context)
+            }
+        }
 
         var installedApps by remember { mutableStateOf<List<ClassifiedApp>>(emptyList()) }
         var isScanning by remember { mutableStateOf(true) }
@@ -277,11 +281,15 @@ object NightSleepModeFeature : FeaturePlugin {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = { scope.launch { NightModeController.enterNightMode(context) } },
+                            onClick = { NightModeRepository.startTest(context) },
+                            enabled = cfg.enabled && serviceRunning,
                             modifier = Modifier.weight(1f)
                         ) { Text(strings.nightTestEnterBtn) }
                         OutlinedButton(
-                            onClick = { scope.launch { NightModeController.exitNightMode(context) } },
+                            onClick = {
+                                NightModeRepository.release(context)
+                                scope.launch { NightModeController.exitNightMode(context) }
+                            },
                             modifier = Modifier.weight(1f)
                         ) { Text(strings.nightTestExitBtn) }
                     }
@@ -312,7 +320,7 @@ object NightSleepModeFeature : FeaturePlugin {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = filterMode == 0,
                             onClick = { filterMode = 0 },

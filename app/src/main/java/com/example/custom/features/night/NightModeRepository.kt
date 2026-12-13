@@ -18,12 +18,25 @@ data class NightModeConfig(
     val customBlockedPackages: Set<String> = emptySet(),
     val isNightSessionActive: Boolean = false,
     val lastBlockedLabel: String = "",
-    val lastActionSummary: String = ""
+    val lastActionSummary: String = "",
+    val testUntilElapsedMillis: Long = 0L,
+    val releasedUntilMillis: Long = 0L
 ) {
     fun isCurrentlyNightWindow(calendar: Calendar = Calendar.getInstance()): Boolean {
         val currentMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
         return isMinuteInWindow(currentMinutes, startMinutesOfDay, endMinutesOfDay)
     }
+
+    fun isTesting(elapsedNow: Long): Boolean = enabled && elapsedNow < testUntilElapsedMillis
+
+    fun shouldEnforce(
+        now: Long = System.currentTimeMillis(),
+        calendar: Calendar = Calendar.getInstance(),
+        elapsedNow: Long = android.os.SystemClock.elapsedRealtime()
+    ): Boolean = enabled && (isTesting(elapsedNow) || shouldRunScheduled(now, calendar))
+
+    fun shouldRunScheduled(now: Long = System.currentTimeMillis(), calendar: Calendar = Calendar.getInstance()) =
+        enabled && now >= releasedUntilMillis && isCurrentlyNightWindow(calendar)
 
     companion object {
         fun isMinuteInWindow(minuteOfDay: Int, startMinute: Int, endMinute: Int): Boolean {
@@ -57,6 +70,9 @@ object NightModeRepository {
     private const val KEY_SESSION_ACTIVE = "session_active"
     private const val KEY_LAST_BLOCKED = "last_blocked"
     private const val KEY_LAST_SUMMARY = "last_summary"
+    private const val KEY_RELEASED_UNTIL = "released_until"
+    private const val TEST_DURATION_MS = 2 * 60_000L
+    private var testUntilElapsedMillis = 0L
 
     private val _state = MutableStateFlow(NightModeConfig())
     val state: StateFlow<NightModeConfig> = _state.asStateFlow()
@@ -64,6 +80,7 @@ object NightModeRepository {
     @Synchronized
     fun load(context: Context): NightModeConfig {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (testUntilElapsedMillis <= android.os.SystemClock.elapsedRealtime()) testUntilElapsedMillis = 0L
         val cfg = NightModeConfig(
             enabled = p.getBoolean(KEY_ENABLED, true),
             startMinutesOfDay = p.getInt(KEY_START_MIN, 30).coerceIn(0, 1439),
@@ -75,7 +92,9 @@ object NightModeRepository {
             customBlockedPackages = p.getStringSet(KEY_CUSTOM_BLOCKED, emptySet())?.toSet().orEmpty(),
             isNightSessionActive = p.getBoolean(KEY_SESSION_ACTIVE, false),
             lastBlockedLabel = p.getString(KEY_LAST_BLOCKED, "").orEmpty(),
-            lastActionSummary = p.getString(KEY_LAST_SUMMARY, "").orEmpty()
+            lastActionSummary = p.getString(KEY_LAST_SUMMARY, "").orEmpty(),
+            testUntilElapsedMillis = testUntilElapsedMillis,
+            releasedUntilMillis = p.getLong(KEY_RELEASED_UNTIL, 0L)
         )
         _state.value = cfg
         return cfg
@@ -98,9 +117,29 @@ object NightModeRepository {
             .putBoolean(KEY_SESSION_ACTIVE, next.isNightSessionActive)
             .putString(KEY_LAST_BLOCKED, next.lastBlockedLabel)
             .putString(KEY_LAST_SUMMARY, next.lastActionSummary)
+            .putLong(KEY_RELEASED_UNTIL, next.releasedUntilMillis)
             .apply()
         _state.value = next
         return next
+    }
+
+    @Synchronized
+    fun startTest(context: Context) {
+        if (!load(context).enabled) return
+        testUntilElapsedMillis = android.os.SystemClock.elapsedRealtime() + TEST_DURATION_MS
+        load(context)
+    }
+
+    @Synchronized
+    fun release(context: Context) {
+        testUntilElapsedMillis = 0L
+        val now = System.currentTimeMillis()
+        update(context) { cfg ->
+            val until = if (cfg.isCurrentlyNightWindow()) {
+                NightModeScheduler.nextOccurrenceMillis(now, cfg.endMinutesOfDay)
+            } else 0L
+            cfg.copy(releasedUntilMillis = until)
+        }
     }
 
     fun setAppNightAllowed(context: Context, packageName: String, allowed: Boolean) {

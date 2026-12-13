@@ -23,12 +23,16 @@ class NightEventReceiver : BroadcastReceiver() {
             ACTION_NIGHT_START -> {
                 val cfg = NightModeRepository.load(appContext)
                 if (!cfg.enabled) return
+                if (!cfg.shouldRunScheduled()) {
+                    NightModeScheduler.scheduleNext(appContext)
+                    return
+                }
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val summary = NightModeController.enterNightMode(appContext)
                         NightModeScheduler.scheduleNext(appContext)
-                        postNotification(appContext, strings.nightNotifEnteredTitle, summary)
+                        if (summary.isNotBlank()) postNotification(appContext, strings.nightNotifEnteredTitle, summary)
                     } finally {
                         pending.finish()
                     }

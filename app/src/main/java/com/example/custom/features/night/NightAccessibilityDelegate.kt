@@ -2,121 +2,73 @@ package com.example.custom.features.night
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.graphics.Rect
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import com.example.custom.core.accessibility.AccessibilityFeatureDelegate
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
-/**
- * During the Night Sleep Window (default 00:30–07:00), blocks any non-essential app on screen
- * immediately — including Facebook regardless of remaining daily quota, browsers, social media,
- * video streaming, and games.
- */
-class NightAccessibilityDelegate(
-    private val appContext: Context
-) : AccessibilityFeatureDelegate {
-
-    override val featureId: String = NightSleepModeFeature.FEATURE_ID
-
-    private val overlay = NightBlockerOverlay(appContext)
-    private val labelCache = ConcurrentHashMap<String, String>()
-    private var lastEventScanMs = 0L
-    private var lastBlockActionMs = 0L
+class NightAccessibilityDelegate(private val appContext: Context) : AccessibilityFeatureDelegate {
+    override val featureId = NightSleepModeFeature.FEATURE_ID
+    private val overlay = NightBlockerOverlay()
+    private var lastScanMillis = 0L
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastEventScanMs < 250L && event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            return
-        }
-        lastEventScanMs = now
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && now - lastScanMillis < 250L) return
+        lastScanMillis = now
         checkAndEnforce(service)
     }
 
-    override fun onScreenTick(service: AccessibilityService) {
-        checkAndEnforce(service)
-    }
+    override fun onScreenTick(service: AccessibilityService) = checkAndEnforce(service)
 
     private fun checkAndEnforce(service: AccessibilityService) {
         val cfg = NightModeRepository.load(appContext)
-        if (!cfg.enabled || !cfg.isCurrentlyNightWindow()) {
-            overlay.dismiss()
-            return
-        }
+        if (!cfg.shouldEnforce()) return overlay.dismiss()
 
-        val packagesOnScreen = collectVisiblePackages(service)
-        for (pkg in packagesOnScreen) {
-            val (allowed, reason) = NightAppClassifier.isPackageAllowedAtNight(appContext, pkg, cfg)
-            if (!allowed) {
-                val appLabel = resolveAppLabel(pkg)
-                NightModeRepository.update(appContext) {
-                    it.copy(lastBlockedLabel = appLabel, isNightSessionActive = true)
-                }
-                enforceBlock(service, appLabel, reason, NightModeConfig.formatMinutes(cfg.endMinutesOfDay))
-                return
-            }
+        // Do not scan or enforce against background apps, notification windows, or third-party overlays.
+        val windows = runCatching { service.windows }.getOrNull().orEmpty()
+        val focused = windows.firstOrNull { it.isFocused } ?: return overlay.dismiss()
+        if (!NightBlockPolicy.isEligibleWindow(focused.type == AccessibilityWindowInfo.TYPE_APPLICATION, focused.isFocused)) {
+            return overlay.dismiss()
         }
-    }
-
-    private fun collectVisiblePackages(service: AccessibilityService): List<String> {
-        val result = ArrayList<String>(4)
-        val windows = runCatching { service.windows }.getOrNull()
-        if (!windows.isNullOrEmpty()) {
-            for (window in windows) {
-                val root = window.root ?: continue
-                val pkg = root.packageName?.toString().orEmpty()
-                @Suppress("DEPRECATION")
-                root.recycle()
-                if (pkg.isNotBlank() && pkg != appContext.packageName) {
-                    result.add(pkg)
-                }
-            }
+        if (windows.any { it.isActive && it.type == AccessibilityWindowInfo.TYPE_SYSTEM }) return overlay.dismiss()
+        if (android.os.Build.VERSION.SDK_INT >= 30 && focused.displayId != android.view.Display.DEFAULT_DISPLAY) {
+            return overlay.dismiss()
         }
-        if (result.isEmpty()) {
-            val active = service.rootInActiveWindow
-            if (active != null) {
-                val pkg = active.packageName?.toString().orEmpty()
-                @Suppress("DEPRECATION")
-                active.recycle()
-                if (pkg.isNotBlank() && pkg != appContext.packageName) {
-                    result.add(pkg)
-                }
-            }
+        val root = focused.root ?: return overlay.dismiss()
+        val pkg = try { root.packageName?.toString().orEmpty() } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
         }
-        return result
-    }
-
-    private fun enforceBlock(
-        service: AccessibilityService,
-        appLabel: String,
-        reason: String,
-        endTimeFormatted: String
-    ) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastBlockActionMs < 750L) return
-        lastBlockActionMs = now
-
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-        if (Settings.canDrawOverlays(appContext)) {
-            overlay.show(appLabel, reason, endTimeFormatted) {
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-            }
-        } else {
-            NightBlockedActivity.launch(appContext, appLabel, reason, endTimeFormatted)
-        }
-    }
-
-    private fun resolveAppLabel(packageName: String): String {
-        return labelCache.getOrPut(packageName) {
+        if (pkg.isBlank()) return overlay.dismiss()
+        val (allowed, reason) = NightAppClassifier.isPackageAllowedAtNight(appContext, pkg, cfg)
+        if (allowed) return overlay.dismiss()
+        val bounds = Rect().also(focused::getBoundsInScreen)
+        if (bounds.isEmpty) return overlay.dismiss()
+        val appLabel = runCatching {
             val pm = appContext.packageManager
-            runCatching {
-                val info = pm.getApplicationInfo(packageName, 0)
-                pm.getApplicationLabel(info).toString()
-            }.getOrDefault(packageName)
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        if (cfg.lastBlockedLabel != appLabel) {
+            NightModeRepository.update(appContext) { it.copy(lastBlockedLabel = appLabel) }
+        }
+        val test = cfg.isTesting(android.os.SystemClock.elapsedRealtime())
+        overlay.show(service, bounds, appLabel, reason, NightModeConfig.formatMinutes(cfg.endMinutesOfDay), test) {
+            // Save the release before removing the UI, so a new event cannot reapply it.
+            NightModeRepository.release(appContext)
+            overlay.dismiss()
+            CoroutineScope(Dispatchers.Main.immediate).launch { NightModeController.exitNightMode(appContext) }
         }
     }
 
-    override fun onDestroy() {
-        overlay.dismiss()
-    }
+    override fun onDestroy() = overlay.dismiss()
+}
+
+internal object NightBlockPolicy {
+    fun isEligibleWindow(isAppWindow: Boolean, isFocused: Boolean) = isAppWindow && isFocused
+    fun canTarget(isLaunchable: Boolean) = isLaunchable
 }
