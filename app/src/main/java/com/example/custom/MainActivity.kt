@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
@@ -60,6 +61,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,6 +87,8 @@ import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeaturePlugin
 import com.example.custom.core.plugin.FeatureRegistry
 import com.example.custom.core.plugin.FeatureUiState
+import com.example.custom.core.system.AppUpdateChecker
+import com.example.custom.core.system.GitHubReleaseInfo
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.features.shabbat.ShabbatLocationProvider
@@ -130,10 +134,10 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
         mutableStateOf(!OnboardingPrefs.isCompleted(context))
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var updateInfo by remember { mutableStateOf<com.example.custom.core.system.GitHubReleaseInfo?>(null) }
+    var updateInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        updateInfo = com.example.custom.core.system.AppUpdateChecker.checkForUpdate("1.0.0")
+    LaunchedEffect(Unit) {
+        updateInfo = AppUpdateChecker.checkForUpdate("1.0.3")
     }
 
     if (updateInfo != null) {
@@ -142,10 +146,13 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
             title = { Text(strings.updateAvailableTitle, fontWeight = FontWeight.Bold) },
             text = { Text(strings.updateAvailableBody(updateInfo!!.tagName)) },
             confirmButton = {
-                Button(onClick = {
-                    com.example.custom.core.system.AppUpdateChecker.openDownloadUrl(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
-                    updateInfo = null
-                }) {
+                Button(
+                    onClick = {
+                        AppUpdateChecker.openDownloadUrl(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
+                        updateInfo = null
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
                     Text(strings.downloadUpdateBtn)
                 }
             },
@@ -534,30 +541,6 @@ private fun DashboardScreen(
                 onClick = { onFeatureClick(plugin) }
             )
         }
-
-        item(key = "modular_hint") {
-            Surface(
-                tonalElevation = 1.dp,
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = strings.modularHintTitle,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = strings.modularHintBody,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -568,6 +551,8 @@ private fun FeatureSummaryCard(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+
     val initial = remember(plugin.metadata.id) {
         FeatureUiState(
             isEnabled = plugin.isEnabled(context),
@@ -623,17 +608,44 @@ private fun FeatureSummaryCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+
+                // Info toggle button
+                IconButton(onClick = { showInfo = !showInfo }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = "Info",
+                        tint = if (showInfo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
                 Switch(
                     checked = uiState.isEnabled,
                     onCheckedChange = { plugin.setEnabled(context, it) }
                 )
             }
 
-            Text(
-                text = plugin.localizedSubtitle(strings),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Subtitle and summary shown ONLY when info button is clicked
+            if (showInfo) {
+                Text(
+                    text = plugin.localizedSubtitle(strings),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (uiState.summaryText.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = uiState.summaryText,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -660,20 +672,6 @@ private fun FeatureSummaryCard(
                             labelColor = MaterialTheme.colorScheme.onErrorContainer
                         ),
                         label = { Text(strings.missingRequirements(uiState.missingRequiredCount)) }
-                    )
-                }
-            }
-
-            if (uiState.summaryText.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = uiState.summaryText,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }
