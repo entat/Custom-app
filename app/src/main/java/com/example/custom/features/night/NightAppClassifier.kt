@@ -189,8 +189,10 @@ object NightAppClassifier {
 
         return apps
             .filter { appInfo ->
+                val isUserApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
                 appInfo.packageName != context.packageName &&
-                    (appInfo.packageName in launchablePkgs ||
+                    (isUserApp ||
+                        appInfo.packageName in launchablePkgs ||
                         appInfo.packageName in browserPkgs ||
                         appInfo.packageName in dialerPkgs ||
                         appInfo.packageName in smsPkgs)
@@ -308,7 +310,7 @@ object NightAppClassifier {
 
     private fun queryPackagesForIntent(pm: PackageManager, intent: Intent): Set<String> {
         val now = System.currentTimeMillis()
-        val key = intent.action ?: intent.toString()
+        val key = "${intent.action}_${intent.categories?.sorted()?.joinToString(",")}_${intent.data}"
         synchronized(packageQueryCache) {
             if (now - cachedQueryTime < 30_000L) {
                 packageQueryCache[key]?.let { return it }
@@ -320,10 +322,10 @@ object NightAppClassifier {
 
         val result = runCatching {
             val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
             } else {
                 @Suppress("DEPRECATION")
-                pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                pm.queryIntentActivities(intent, 0)
             }
             resolved.mapNotNull { it.activityInfo?.packageName }.toSet()
         }.getOrDefault(emptySet())
