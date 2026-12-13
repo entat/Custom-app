@@ -152,7 +152,7 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
             confirmButton = {
                 Button(
                     onClick = {
-                        AppUpdateChecker.openDownloadUrl(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
+                        AppUpdateChecker.downloadAndInstallUpdate(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
                         updateInfo = null
                     },
                     shape = RoundedCornerShape(10.dp)
