@@ -39,6 +39,11 @@ data class AppStrings(
     // Onboarding Wizard
     val onboardingTitle: String,
     val onboardingProgress: (Int, Int) -> String,
+    
+    // Update Checker
+    val updateAvailableTitle: String,
+    val updateAvailableBody: (String) -> String,
+    val downloadUpdateBtn: String,
     val onboardingStep1Title: String,
     val onboardingStep1Body: String,
     val onboardingLocNotifLabel: String,
@@ -282,6 +287,10 @@ data class AppStrings(
             featureEnabledLabel = "הפיצ׳ר מופעל",
             featureDisabledLabel = "הפיצ׳ר כבוי",
             systemRequirementsTitle = "הרשאות ודרישות מערכת",
+
+            updateAvailableTitle = "עדכון חדש זמין!",
+            updateAvailableBody = { version -> "גרסה חדשה ($version) זמינה להורדה מ-GitHub עם שיפורים ופיצ'רים חדשים." },
+            downloadUpdateBtn = "הורד עדכון (APK)",
 
             onboardingTitle = "הגדרת Custom Hub — צעד אחר צעד",
             onboardingProgress = { done, total -> "הושלמו $done מתוך $total שלבים כדי שכל האוטומציות יעבדו אוטומטית" },
@@ -529,6 +538,10 @@ data class AppStrings(
             featureEnabledLabel = "Feature Enabled",
             featureDisabledLabel = "Feature Disabled",
             systemRequirementsTitle = "Permissions & System Requirements",
+
+            updateAvailableTitle = "New Update Available!",
+            updateAvailableBody = { version -> "A new version ($version) is available on GitHub with improvements and new features." },
+            downloadUpdateBtn = "Download Update (APK)",
 
             onboardingTitle = "Custom Hub Setup — Step by Step",
             onboardingProgress = { done, total -> "Completed $done of $total steps for full automation" },
