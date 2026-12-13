@@ -5,6 +5,7 @@ import com.example.custom.core.accessibility.AccessibilityFeatureDelegate
 import com.example.custom.features.facebook.FacebookLimiterFeature
 import com.example.custom.features.night.NightSleepModeFeature
 import com.example.custom.features.shabbat.ShabbatModeFeature
+import com.example.custom.features.yerushamim.YerushamimLimiterFeature
 
 /**
  * Central registry of all modular features in Custom Hub.
@@ -16,7 +17,8 @@ object FeatureRegistry {
     val plugins: List<FeaturePlugin> = listOf(
         FacebookLimiterFeature,
         NightSleepModeFeature,
-        ShabbatModeFeature
+        ShabbatModeFeature,
+        YerushamimLimiterFeature
     )
 
     fun findById(id: String): FeaturePlugin? = plugins.firstOrNull { it.metadata.id == id }
