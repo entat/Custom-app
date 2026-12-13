@@ -145,6 +145,18 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var pendingInstallUpdate by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        val info = pendingInstallUpdate
+        if (info != null && AppUpdateChecker.canInstallUpdates(context)) {
+            AppUpdateChecker.downloadAndInstallUpdate(context, info.apkDownloadUrl)
+            updateInfo = null
+        }
+        pendingInstallUpdate = null
+    }
 
     LaunchedEffect(Unit) {
         updateInfo = AppUpdateChecker.checkForUpdate(context)
@@ -158,8 +170,14 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
             confirmButton = {
                 Button(
                     onClick = {
-                        AppUpdateChecker.downloadAndInstallUpdate(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
-                        updateInfo = null
+                        val info = updateInfo ?: return@Button
+                        if (AppUpdateChecker.canInstallUpdates(context)) {
+                            AppUpdateChecker.downloadAndInstallUpdate(context, info.apkDownloadUrl)
+                            updateInfo = null
+                        } else {
+                            pendingInstallUpdate = info
+                            installPermissionLauncher.launch(AppUpdateChecker.createInstallPermissionIntent(context))
+                        }
                     },
                     shape = RoundedCornerShape(10.dp)
                 ) {

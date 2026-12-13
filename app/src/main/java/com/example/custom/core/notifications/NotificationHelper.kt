@@ -11,6 +11,7 @@ object NotificationHelper {
     const val CHANNEL_SHABBAT_STATUS = "shabbat_status"
     const val CHANNEL_SHABBAT_ALARM = "shabbat_alarm"
     const val CHANNEL_FACEBOOK_LIMIT = "facebook_limit"
+    const val CHANNEL_APP_UPDATE = "app_update"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -42,6 +43,14 @@ object NotificationHelper {
             description = "סטטוס שימוש יומי בפייסבוק והתראות חסימה"
         }
 
-        manager.createNotificationChannels(listOf(shabbatStatus, shabbatAlarm, facebookLimit))
+        val appUpdate = NotificationChannel(
+            CHANNEL_APP_UPDATE,
+            "עדכוני Custom Hub",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "התראות על גרסה חדשה שזמינה להורדה"
+        }
+
+        manager.createNotificationChannels(listOf(shabbatStatus, shabbatAlarm, facebookLimit, appUpdate))
     }
 }
