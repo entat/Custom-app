@@ -130,6 +130,32 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
         mutableStateOf(!OnboardingPrefs.isCompleted(context))
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<com.example.custom.core.system.GitHubReleaseInfo?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        updateInfo = com.example.custom.core.system.AppUpdateChecker.checkForUpdate("1.0.0")
+    }
+
+    if (updateInfo != null) {
+        AlertDialog(
+            onDismissRequest = { updateInfo = null },
+            title = { Text(strings.updateAvailableTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.updateAvailableBody(updateInfo!!.tagName)) },
+            confirmButton = {
+                Button(onClick = {
+                    com.example.custom.core.system.AppUpdateChecker.openDownloadUrl(context, updateInfo!!.apkDownloadUrl ?: updateInfo!!.releaseUrl)
+                    updateInfo = null
+                }) {
+                    Text(strings.downloadUpdateBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateInfo = null }) {
+                    Text(strings.close)
+                }
+            }
+        )
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
