@@ -146,11 +146,7 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
     var updateInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
 
     LaunchedEffect(Unit) {
-        val currentVersion = runCatching {
-            val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "1.0.6"
-        }.getOrDefault("1.0.6")
-        updateInfo = AppUpdateChecker.checkForUpdate(currentVersion)
+        updateInfo = AppUpdateChecker.checkForUpdate(context)
     }
 
     if (updateInfo != null) {

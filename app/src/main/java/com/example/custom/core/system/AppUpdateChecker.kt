@@ -24,8 +24,13 @@ data class GitHubReleaseInfo(
 object AppUpdateChecker {
     private const val GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/entat/Custom-app/releases/latest"
 
-    suspend fun checkForUpdate(currentVersionName: String = "1.0.7"): GitHubReleaseInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(context: Context): GitHubReleaseInfo? = withContext(Dispatchers.IO) {
         runCatching {
+            val currentVersionName = runCatching {
+                val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                pInfo.versionName ?: "1.0.0"
+            }.getOrDefault("1.0.0")
+
             val url = URL(GITHUB_LATEST_RELEASE_URL)
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -36,7 +41,7 @@ object AppUpdateChecker {
             if (connection.responseCode != 200) return@runCatching null
             val responseString = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(responseString)
-            val tagName = json.optString("tag_name", "v1.0.7")
+            val tagName = json.optString("tag_name", "v1.0.0")
             val htmlUrl = json.optString("html_url", "https://github.com/entat/Custom-app/releases")
 
             val assets = json.optJSONArray("assets")
