@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -72,6 +72,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -258,6 +259,7 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -268,7 +270,7 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
                 ),
                 navigationIcon = {
                     if (selectedPlugin != null) {
@@ -314,19 +316,29 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
             )
         }
     ) { innerPadding ->
-        if (selectedPlugin == null) {
-            DashboardScreen(
-                modifier = Modifier.padding(innerPadding),
-                resumeTrigger = resumeTrigger,
-                onRequestRuntimePermissions = launchRuntimePermissions,
-                onRequestBackgroundLocation = launchBackgroundLocation,
-                onFeatureClick = { selectedFeatureId = it.metadata.id }
+        val backgroundBrush = Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.background,
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                MaterialTheme.colorScheme.background
             )
-        } else {
-            FeatureDetailScreen(
-                plugin = selectedPlugin,
-                modifier = Modifier.padding(innerPadding)
-            )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundBrush)
+                .padding(innerPadding)
+        ) {
+            if (selectedPlugin == null) {
+                DashboardScreen(
+                    resumeTrigger = resumeTrigger,
+                    onRequestRuntimePermissions = launchRuntimePermissions,
+                    onRequestBackgroundLocation = launchBackgroundLocation,
+                    onFeatureClick = { selectedFeatureId = it.metadata.id }
+                )
+            } else {
+                FeatureDetailScreen(plugin = selectedPlugin)
+            }
         }
     }
 }
@@ -472,13 +484,13 @@ private fun DashboardScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // Hero Overview Banner Card
         item(key = "hero_overview") {
             ElevatedCard(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.elevatedCardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
@@ -486,8 +498,8 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -610,7 +622,7 @@ private fun FeatureSummaryCard(
     val uiState by plugin.observeUiState(context).collectAsState(initial = initial)
 
     ElevatedCard(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -620,17 +632,17 @@ private fun FeatureSummaryCard(
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (uiState.isEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier.size(50.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -665,10 +677,12 @@ private fun FeatureSummaryCard(
                     )
                 }
 
-                Switch(
-                    checked = uiState.isEnabled,
-                    onCheckedChange = { plugin.setEnabled(context, it) }
-                )
+                if (plugin.allowsInAppToggle) {
+                    Switch(
+                        checked = uiState.isEnabled,
+                        onCheckedChange = { plugin.setEnabled(context, it) }
+                    )
+                }
             }
 
             // Subtitle and summary shown ONLY when info button is clicked
@@ -746,11 +760,11 @@ private fun FeatureDetailScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         ElevatedCard(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -773,16 +787,19 @@ private fun FeatureDetailScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Switch(
-                    checked = uiState.isEnabled,
-                    onCheckedChange = { plugin.setEnabled(context, it) }
-                )
+                if (plugin.allowsInAppToggle) {
+                    Switch(
+                        checked = uiState.isEnabled,
+                        onCheckedChange = { plugin.setEnabled(context, it) }
+                    )
+                }
             }
         }
 
-        if (uiState.requirements.isNotEmpty()) {
+        val missingRequirements = uiState.requirements.filter { !it.isSatisfied }
+        if (missingRequirements.isNotEmpty()) {
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
@@ -797,20 +814,16 @@ private fun FeatureDetailScreen(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    uiState.requirements.forEach { req ->
+                    missingRequirements.forEach { req ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = if (req.isSatisfied) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = null,
-                                tint = if (req.isSatisfied) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -821,13 +834,11 @@ private fun FeatureDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (!req.isSatisfied) {
-                                OutlinedButton(
-                                    onClick = { req.onFixClick(context) },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(req.actionLabel)
-                                }
+                            OutlinedButton(
+                                onClick = { req.onFixClick(context) },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(req.actionLabel)
                             }
                         }
                     }

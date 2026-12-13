@@ -52,6 +52,9 @@ data class FeatureUiState(
 interface FeaturePlugin {
     val metadata: FeatureMetadata
 
+    /** Whether the dashboard/detail screens may expose an in-app enable switch. */
+    val allowsInAppToggle: Boolean get() = true
+
     fun localizedTitle(strings: AppStrings): String = metadata.title
 
     fun localizedSubtitle(strings: AppStrings): String = metadata.subtitle

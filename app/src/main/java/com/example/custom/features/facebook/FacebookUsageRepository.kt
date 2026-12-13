@@ -22,6 +22,9 @@ data class FacebookUsageSnapshot(
 }
 
 object FacebookUsageRepository {
+    const val MIN_DAILY_LIMIT_MINUTES = 1
+    const val MAX_DAILY_LIMIT_MINUTES = 20
+
     private const val PREFS_NAME = "feature_facebook_limiter"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_DATE = "date_key"
@@ -52,7 +55,7 @@ object FacebookUsageRepository {
             enabled = prefs.getBoolean(KEY_ENABLED, true),
             dateKey = today,
             usedSecondsToday = usedSeconds,
-            dailyLimitMinutes = prefs.getInt(KEY_LIMIT_MINUTES, 10).coerceIn(1, 180),
+            dailyLimitMinutes = coerceDailyLimitMinutes(prefs.getInt(KEY_LIMIT_MINUTES, 10)),
             includeMessengerApp = prefs.getBoolean(KEY_INCLUDE_MESSENGER, false),
             lastDetectedSource = prefs.getString(KEY_LAST_SOURCE, "").orEmpty(),
             currentlyOnFacebook = _state.value.currentlyOnFacebook
@@ -72,13 +75,16 @@ object FacebookUsageRepository {
 
     @Synchronized
     fun setDailyLimitMinutes(context: Context, minutes: Int) {
-        val clamped = minutes.coerceIn(1, 180)
+        val clamped = coerceDailyLimitMinutes(minutes)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putInt(KEY_LIMIT_MINUTES, clamped)
             .apply()
         load(context)
     }
+
+    fun coerceDailyLimitMinutes(minutes: Int): Int =
+        minutes.coerceIn(MIN_DAILY_LIMIT_MINUTES, MAX_DAILY_LIMIT_MINUTES)
 
     @Synchronized
     fun setIncludeMessengerApp(context: Context, include: Boolean) {
@@ -123,17 +129,6 @@ object FacebookUsageRepository {
             currentlyOnFacebook = onFacebook,
             lastDetectedSource = if (sourceLabel.isNotBlank()) sourceLabel else current.lastDetectedSource
         )
-    }
-
-    @Synchronized
-    fun resetTodayForTestingOrManualClear(context: Context) {
-        val today = currentDateKey()
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_DATE, today)
-            .putInt(KEY_USED_SECONDS, 0)
-            .apply()
-        load(context)
     }
 
     fun currentDateKey(calendar: Calendar = Calendar.getInstance()): String {

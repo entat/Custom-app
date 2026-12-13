@@ -127,22 +127,26 @@ fun OnboardingWizardDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StatusItemRow(strings.onboardingLocNotifLabel, locAndNotifOk) {
-                        OutlinedButton(onClick = onRequestRuntimePermissions) {
-                            Text(strings.onboardingGrantBtn)
+                    if (!locAndNotifOk) {
+                        StatusItemRow(strings.onboardingLocNotifLabel, false) {
+                            OutlinedButton(onClick = onRequestRuntimePermissions) {
+                                Text(strings.onboardingGrantBtn)
+                            }
                         }
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        StatusItemRow(strings.onboardingBgLocLabel, bgLocOk) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !bgLocOk) {
+                        StatusItemRow(strings.onboardingBgLocLabel, false) {
                             OutlinedButton(
                                 onClick = onRequestBackgroundLocation,
                                 enabled = PermissionHelper.hasLocationPermission(context)
                             ) { Text(strings.onboardingGrantBgBtn) }
                         }
                     }
-                    StatusItemRow(strings.onboardingExactAlarmLabel, exactAlarmOk) {
-                        OutlinedButton(onClick = { PermissionHelper.openExactAlarmSettings(context) }) {
-                            Text(strings.onboardingOpenSettingBtn)
+                    if (!exactAlarmOk) {
+                        StatusItemRow(strings.onboardingExactAlarmLabel, false) {
+                            OutlinedButton(onClick = { PermissionHelper.openExactAlarmSettings(context) }) {
+                                Text(strings.onboardingOpenSettingBtn)
+                            }
                         }
                     }
                 }
@@ -156,21 +160,23 @@ fun OnboardingWizardDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StatusItemRow(strings.onboardingAccLabel, accessibilityOk) {
-                        OutlinedButton(onClick = { PermissionHelper.openAccessibilitySettings(context) }) {
-                            Text(strings.onboardingOpenAccBtn)
-                        }
-                    }
                     if (!accessibilityOk) {
+                        StatusItemRow(strings.onboardingAccLabel, false) {
+                            OutlinedButton(onClick = { PermissionHelper.openAccessibilitySettings(context) }) {
+                                Text(strings.onboardingOpenAccBtn)
+                            }
+                        }
                         Text(
                             text = strings.onboardingAccTip,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    StatusItemRow(strings.onboardingOverlayLabel, overlayOk) {
-                        OutlinedButton(onClick = { PermissionHelper.openOverlaySettings(context) }) {
-                            Text(strings.onboardingGrantOverlayBtn)
+                    if (!overlayOk) {
+                        StatusItemRow(strings.onboardingOverlayLabel, false) {
+                            OutlinedButton(onClick = { PermissionHelper.openOverlaySettings(context) }) {
+                                Text(strings.onboardingGrantOverlayBtn)
+                            }
                         }
                     }
                 }
@@ -189,24 +195,26 @@ fun OnboardingWizardDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StatusItemRow(
-                        label = when (shizukuStatus) {
-                            ShizukuStatus.READY -> strings.onboardingShizukuReady
-                            ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
-                            ShizukuStatus.DISCONNECTED -> strings.onboardingShizukuDisconnected
-                        },
-                        ok = shizukuOk
-                    ) {
-                        when (shizukuStatus) {
-                            ShizukuStatus.READY -> {}
-                            ShizukuStatus.PERMISSION_REQUIRED -> {
-                                Button(onClick = { ShizukuHelper.requestPermission() }) {
-                                    Text(strings.onboardingApproveShizuku)
+                    if (!shizukuOk) {
+                        StatusItemRow(
+                            label = when (shizukuStatus) {
+                                ShizukuStatus.READY -> strings.onboardingShizukuReady
+                                ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
+                                ShizukuStatus.DISCONNECTED -> strings.onboardingShizukuDisconnected
+                            },
+                            ok = false
+                        ) {
+                            when (shizukuStatus) {
+                                ShizukuStatus.READY -> {}
+                                ShizukuStatus.PERMISSION_REQUIRED -> {
+                                    Button(onClick = { ShizukuHelper.requestPermission() }) {
+                                        Text(strings.onboardingApproveShizuku)
+                                    }
                                 }
-                            }
-                            ShizukuStatus.DISCONNECTED -> {
-                                OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
-                                    Text(strings.onboardingOpenShizuku)
+                                ShizukuStatus.DISCONNECTED -> {
+                                    OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
+                                        Text(strings.onboardingOpenShizuku)
+                                    }
                                 }
                             }
                         }

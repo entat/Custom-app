@@ -100,7 +100,6 @@ data class AppStrings(
     val fbIncludeMessengerDesc: String,
     val fbChannelsTitle: String,
     val fbChannelsBody: String,
-    val fbResetTodayBtn: String,
     val fbBlockedOverlayTitle: String,
     val fbBlockedOverlayBody: (Int, String) -> String,
     val fbReturnHomeBtn: String,
@@ -358,7 +357,6 @@ data class AppStrings(
                 "• כל הדפדפנים (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo ועוד) כולל גלישה בסתר\n" +
                 "• דפדפנים פנימיים (Chrome Custom Tabs ו-WebView) בתוך Messenger, WhatsApp, Telegram, Instagram, Gmail ואפליקציות אחרות\n" +
                 "• אפליקציות WebAPK / PWA שהותקנו למסך הבית וחלונות מפוצלים (Split-Screen)",
-            fbResetTodayBtn = "איפוס מונה היום (לבדיקה)",
             fbBlockedOverlayTitle = "הזמן היומי בפייסבוק הסתיים",
             fbBlockedOverlayBody = { limit, src -> "הגעת למגבלה היומית של $limit דקות.\nהגישה דרך $src נחסמה עד חצות." },
             fbReturnHomeBtn = "חזור למסך הבית",
@@ -613,7 +611,6 @@ data class AppStrings(
                 "• All browsers (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo, etc.) including Incognito\n" +
                 "• In-app browsers (Chrome Custom Tabs & WebViews) inside Messenger, WhatsApp, Telegram, Instagram, Gmail, and others\n" +
                 "• Installed WebAPKs / PWAs and Split-Screen windows",
-            fbResetTodayBtn = "Reset Today's Counter (Test)",
             fbBlockedOverlayTitle = "Daily Facebook Time Finished",
             fbBlockedOverlayBody = { limit, src -> "You reached your $limit-minute daily limit.\nAccess via $src is blocked until midnight." },
             fbReturnHomeBtn = "Return Home",

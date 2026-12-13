@@ -14,7 +14,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,6 +41,8 @@ import kotlin.math.roundToInt
 object FacebookLimiterFeature : FeaturePlugin {
 
     const val FEATURE_ID = "facebook_limiter"
+
+    override val allowsInAppToggle: Boolean = false
 
     override val metadata = FeatureMetadata(
         id = FEATURE_ID,
@@ -138,6 +139,8 @@ object FacebookLimiterFeature : FeaturePlugin {
         val strings = LocalAppStrings.current
         val progress = (snapshot.usedSecondsToday.toFloat() / snapshot.dailyLimitSeconds.coerceAtLeast(1))
             .coerceIn(0f, 1f)
+        val minLimit = FacebookUsageRepository.MIN_DAILY_LIMIT_MINUTES
+        val maxLimit = FacebookUsageRepository.MAX_DAILY_LIMIT_MINUTES
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
@@ -185,8 +188,8 @@ object FacebookLimiterFeature : FeaturePlugin {
                         onValueChange = {
                             FacebookUsageRepository.setDailyLimitMinutes(context, it.roundToInt())
                         },
-                        valueRange = 1f..60f,
-                        steps = 58
+                        valueRange = minLimit.toFloat()..maxLimit.toFloat(),
+                        steps = maxLimit - minLimit - 1
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -223,13 +226,6 @@ object FacebookLimiterFeature : FeaturePlugin {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-
-            OutlinedButton(
-                onClick = { FacebookUsageRepository.resetTodayForTestingOrManualClear(context) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(strings.fbResetTodayBtn)
             }
         }
     }
