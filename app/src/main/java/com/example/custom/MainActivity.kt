@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -32,12 +35,15 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +56,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -70,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.custom.core.accessibility.HubAccessibilityService
 import com.example.custom.core.i18n.AppLanguage
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
@@ -213,9 +221,13 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
                 title = {
                     Text(
                         text = selectedPlugin?.localizedTitle(strings) ?: strings.appName,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge
                     )
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     if (selectedPlugin != null) {
                         IconButton(onClick = { selectedFeatureId = null }) {
@@ -225,12 +237,22 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
                             )
                         }
                     } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Extension,
-                            contentDescription = null,
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .padding(start = 12.dp, end = 4.dp)
+                                .size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 },
                 actions = {
@@ -283,7 +305,21 @@ private fun AppSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
         title = {
             Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
         },
@@ -292,7 +328,8 @@ private fun AppSettingsDialog(
                 Text(
                     text = strings.languageSectionTitle,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
                 )
                 options.forEach { (lang, label) ->
                     Row(
@@ -310,10 +347,11 @@ private fun AppSettingsDialog(
                         Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onOpenSetupGuide,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(strings.setupGuide)
                 }
@@ -337,6 +375,12 @@ private fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val serviceRunning by HubAccessibilityService.isRunning.collectAsState()
+
+    val activeCount = remember(resumeTrigger) {
+        FeatureRegistry.plugins.count { it.isEnabled(context) }
+    }
+
     val needsRuntimePerms = remember(resumeTrigger) {
         !PermissionHelper.hasLocationPermission(context) ||
             !PermissionHelper.hasNotificationPermission(context)
@@ -350,11 +394,72 @@ private fun DashboardScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Hero Overview Banner Card
+        item(key = "hero_overview") {
+            ElevatedCard(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = strings.appName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "$activeCount / ${FeatureRegistry.plugins.size} ${strings.featureEnabledLabel}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (serviceRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.size(12.dp)
+                        ) {}
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AssistChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    if (serviceRunning) strings.activeDefaultBadge else strings.featureDisabledLabel,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
         if (needsRuntimePerms || needsBackgroundLoc) {
             item(key = "permissions_banner") {
                 Card(
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer
                     )
@@ -366,20 +471,28 @@ private fun DashboardScreen(
                         Text(
                             text = strings.recommendedPermsTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
                             text = strings.recommendedPermsBody,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (needsRuntimePerms) {
-                                Button(onClick = onRequestRuntimePermissions) {
+                                Button(
+                                    onClick = onRequestRuntimePermissions,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
                                     Text(strings.grantLocAndNotif)
                                 }
                             }
                             if (needsBackgroundLoc) {
-                                OutlinedButton(onClick = onRequestBackgroundLocation) {
+                                OutlinedButton(
+                                    onClick = onRequestBackgroundLocation,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
                                     Text(strings.backgroundLocBtn)
                                 }
                             }
@@ -399,13 +512,15 @@ private fun DashboardScreen(
         item(key = "modular_hint") {
             Surface(
                 tonalElevation = 1.dp,
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = strings.modularHintTitle,
                         style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -437,36 +552,49 @@ private fun FeatureSummaryCard(
     }
     val uiState by plugin.observeUiState(context).collectAsState(initial = initial)
 
-    Card(
+    ElevatedCard(
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = plugin.metadata.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (uiState.isEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = plugin.metadata.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = if (uiState.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = plugin.localizedTitle(strings),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = strings.categoryTitle(plugin.metadata.category),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Switch(
@@ -487,11 +615,13 @@ private fun FeatureSummaryCard(
             ) {
                 AssistChip(
                     onClick = onClick,
+                    shape = RoundedCornerShape(8.dp),
                     label = { Text(uiState.statusBadge.ifBlank { strings.activeDefaultBadge }) }
                 )
                 if (uiState.missingRequiredCount > 0) {
                     AssistChip(
                         onClick = onClick,
+                        shape = RoundedCornerShape(8.dp),
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
@@ -499,16 +629,27 @@ private fun FeatureSummaryCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            labelColor = MaterialTheme.colorScheme.onErrorContainer
+                        ),
                         label = { Text(strings.missingRequirements(uiState.missingRequiredCount)) }
                     )
                 }
             }
 
             if (uiState.summaryText.isNotBlank()) {
-                Text(
-                    text = uiState.summaryText,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = uiState.summaryText,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
             }
         }
     }
@@ -536,26 +677,30 @@ private fun FeatureDetailScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
+        ElevatedCard(
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
                         text = if (uiState.isEnabled) strings.featureEnabledLabel else strings.featureDisabledLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = uiState.statusBadge,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Switch(
@@ -566,21 +711,27 @@ private fun FeatureDetailScreen(
         }
 
         if (uiState.requirements.isNotEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = strings.systemRequirementsTitle,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     uiState.requirements.forEach { req ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
                                 imageVector = if (req.isSatisfied) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
@@ -590,10 +741,10 @@ private fun FeatureDetailScreen(
                                 } else {
                                     MaterialTheme.colorScheme.error
                                 },
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(req.title, style = MaterialTheme.typography.bodyMedium)
+                                Text(req.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     req.description,
                                     style = MaterialTheme.typography.bodySmall,
@@ -601,7 +752,10 @@ private fun FeatureDetailScreen(
                                 )
                             }
                             if (!req.isSatisfied) {
-                                OutlinedButton(onClick = { req.onFixClick(context) }) {
+                                OutlinedButton(
+                                    onClick = { req.onFixClick(context) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
                                     Text(req.actionLabel)
                                 }
                             }

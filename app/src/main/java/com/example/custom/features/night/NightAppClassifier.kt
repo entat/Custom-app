@@ -303,8 +303,22 @@ object NightAppClassifier {
         return (disposition != AppNightDisposition.DISTRACTING_BLOCKED) to reason
     }
 
+    private var cachedQueryTime = 0L
+    private val packageQueryCache = mutableMapOf<String, Set<String>>()
+
     private fun queryPackagesForIntent(pm: PackageManager, intent: Intent): Set<String> {
-        return runCatching {
+        val now = System.currentTimeMillis()
+        val key = intent.action ?: intent.toString()
+        synchronized(packageQueryCache) {
+            if (now - cachedQueryTime < 30_000L) {
+                packageQueryCache[key]?.let { return it }
+            } else {
+                packageQueryCache.clear()
+                cachedQueryTime = now
+            }
+        }
+
+        val result = runCatching {
             val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             } else {
@@ -313,5 +327,10 @@ object NightAppClassifier {
             }
             resolved.mapNotNull { it.activityInfo?.packageName }.toSet()
         }.getOrDefault(emptySet())
+
+        synchronized(packageQueryCache) {
+            packageQueryCache[key] = result
+        }
+        return result
     }
 }
