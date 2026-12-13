@@ -336,7 +336,7 @@ object ShabbatModeFeature : FeaturePlugin {
                         text = when (shizukuStatus) {
                             ShizukuStatus.READY -> strings.shabbatShizukuReadyText
                             ShizukuStatus.PERMISSION_REQUIRED -> strings.shabbatShizukuPermText
-                            ShizukuStatus.NOT_RUNNING -> strings.shabbatShizukuMissingText
+                            ShizukuStatus.DISCONNECTED -> strings.shabbatShizukuMissingText
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

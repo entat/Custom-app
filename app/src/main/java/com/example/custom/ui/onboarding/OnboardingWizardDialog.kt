@@ -193,7 +193,7 @@ fun OnboardingWizardDialog(
                         label = when (shizukuStatus) {
                             ShizukuStatus.READY -> strings.onboardingShizukuReady
                             ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
-                            ShizukuStatus.NOT_RUNNING -> strings.onboardingShizukuNotRunning
+                            ShizukuStatus.DISCONNECTED -> strings.onboardingShizukuDisconnected
                         },
                         ok = shizukuOk
                     ) {
@@ -204,7 +204,7 @@ fun OnboardingWizardDialog(
                                     Text(strings.onboardingApproveShizuku)
                                 }
                             }
-                            ShizukuStatus.NOT_RUNNING -> {
+                            ShizukuStatus.DISCONNECTED -> {
                                 OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
                                     Text(strings.onboardingOpenShizuku)
                                 }

@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
 enum class ShizukuStatus {
-    NOT_RUNNING,
+    DISCONNECTED,
     PERMISSION_REQUIRED,
     READY
 }
@@ -33,7 +33,7 @@ data class ShellCommandResult(
 object ShizukuHelper {
     private const val REQUEST_CODE_SHIZUKU = 9001
 
-    private val _status = MutableStateFlow(ShizukuStatus.NOT_RUNNING)
+    private val _status = MutableStateFlow(ShizukuStatus.DISCONNECTED)
     val status: StateFlow<ShizukuStatus> = _status.asStateFlow()
 
     private var initialized = false
@@ -42,7 +42,7 @@ object ShizukuHelper {
         if (initialized) return
         initialized = true
         Shizuku.addBinderReceivedListenerSticky { refreshStatus() }
-        Shizuku.addBinderDeadListener { _status.value = ShizukuStatus.NOT_RUNNING }
+        Shizuku.addBinderDeadListener { _status.value = ShizukuStatus.DISCONNECTED }
         Shizuku.addRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == REQUEST_CODE_SHIZUKU) {
                 refreshStatus()
@@ -54,14 +54,14 @@ object ShizukuHelper {
     fun refreshStatus(): ShizukuStatus {
         val current = try {
             if (!Shizuku.pingBinder()) {
-                ShizukuStatus.NOT_RUNNING
+                ShizukuStatus.DISCONNECTED
             } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 ShizukuStatus.READY
             } else {
                 ShizukuStatus.PERMISSION_REQUIRED
             }
         } catch (_: Throwable) {
-            ShizukuStatus.NOT_RUNNING
+            ShizukuStatus.DISCONNECTED
         }
         _status.value = current
         return current
