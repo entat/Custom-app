@@ -59,9 +59,7 @@ object FacebookLimiterFeature : FeaturePlugin {
     override fun isEnabled(context: Context): Boolean =
         FacebookUsageRepository.load(context).enabled
 
-    override fun setEnabled(context: Context, enabled: Boolean) {
-        FacebookUsageRepository.setEnabled(context, enabled)
-    }
+    override fun setEnabled(context: Context, enabled: Boolean) = Unit
 
     override fun onAppStart(context: Context) {
         FacebookUsageRepository.load(context)

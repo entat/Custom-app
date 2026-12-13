@@ -71,10 +71,8 @@ fun OnboardingWizardDialog(
     val serviceRunning by HubAccessibilityService.isRunning.collectAsState()
     val shizukuStatus by ShizukuHelper.status.collectAsState()
 
-    val locAndNotifOk = remember(resumeTrigger) {
-        PermissionHelper.hasLocationPermission(context) &&
-            PermissionHelper.hasNotificationPermission(context)
-    }
+    val locationOk = remember(resumeTrigger) { PermissionHelper.hasLocationPermission(context) }
+    val notificationOk = remember(resumeTrigger) { PermissionHelper.hasNotificationPermission(context) }
     val bgLocOk = remember(resumeTrigger) {
         PermissionHelper.hasBackgroundLocationPermission(context)
     }
@@ -89,7 +87,7 @@ fun OnboardingWizardDialog(
     }
     val shizukuOk = shizukuStatus == ShizukuStatus.READY
 
-    val step1Done = locAndNotifOk && bgLocOk && exactAlarmOk
+    val step1Done = locationOk && notificationOk && bgLocOk && exactAlarmOk
     val step2Done = accessibilityOk && overlayOk
     val step3Done = shizukuOk
     val completedSteps = listOf(step1Done, step2Done, step3Done).count { it }
@@ -118,102 +116,113 @@ fun OnboardingWizardDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                StepCard(
-                    stepTitle = strings.onboardingStepPrefix(1, strings.onboardingStep1Title),
-                    done = step1Done
-                ) {
-                    Text(
-                        text = strings.onboardingStep1Body,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!locAndNotifOk) {
-                        StatusItemRow(strings.onboardingLocNotifLabel, false) {
-                            OutlinedButton(onClick = onRequestRuntimePermissions) {
-                                Text(strings.onboardingGrantBtn)
-                            }
-                        }
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !bgLocOk) {
-                        StatusItemRow(strings.onboardingBgLocLabel, false) {
-                            OutlinedButton(
-                                onClick = onRequestBackgroundLocation,
-                                enabled = PermissionHelper.hasLocationPermission(context)
-                            ) { Text(strings.onboardingGrantBgBtn) }
-                        }
-                    }
-                    if (!exactAlarmOk) {
-                        StatusItemRow(strings.onboardingExactAlarmLabel, false) {
-                            OutlinedButton(onClick = { PermissionHelper.openExactAlarmSettings(context) }) {
-                                Text(strings.onboardingOpenSettingBtn)
-                            }
-                        }
-                    }
-                }
-
-                StepCard(
-                    stepTitle = strings.onboardingStepPrefix(2, strings.onboardingStep2Title),
-                    done = step2Done
-                ) {
-                    Text(
-                        text = strings.onboardingStep2Body,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!accessibilityOk) {
-                        StatusItemRow(strings.onboardingAccLabel, false) {
-                            OutlinedButton(onClick = { PermissionHelper.openAccessibilitySettings(context) }) {
-                                Text(strings.onboardingOpenAccBtn)
-                            }
-                        }
+                if (!step1Done) {
+                    StepCard(
+                        stepTitle = strings.onboardingStepPrefix(1, strings.onboardingStep1Title),
+                        done = step1Done
+                    ) {
                         Text(
-                            text = strings.onboardingAccTip,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            text = strings.onboardingStep1Body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                    if (!overlayOk) {
-                        StatusItemRow(strings.onboardingOverlayLabel, false) {
-                            OutlinedButton(onClick = { PermissionHelper.openOverlaySettings(context) }) {
-                                Text(strings.onboardingGrantOverlayBtn)
+                        if (!locationOk || !notificationOk) {
+                            val label = when {
+                                locationOk -> strings.onboardingNotificationLabel
+                                notificationOk -> strings.onboardingLocationLabel
+                                else -> strings.onboardingLocNotifLabel
+                            }
+                            StatusItemRow(label, false) {
+                                OutlinedButton(onClick = onRequestRuntimePermissions) {
+                                    Text(strings.onboardingGrantBtn)
+                                }
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !bgLocOk) {
+                            StatusItemRow(strings.onboardingBgLocLabel, false) {
+                                OutlinedButton(
+                                    onClick = onRequestBackgroundLocation,
+                                    enabled = PermissionHelper.hasLocationPermission(context)
+                                ) { Text(strings.onboardingGrantBgBtn) }
+                            }
+                        }
+                        if (!exactAlarmOk) {
+                            StatusItemRow(strings.onboardingExactAlarmLabel, false) {
+                                OutlinedButton(onClick = { PermissionHelper.openExactAlarmSettings(context) }) {
+                                    Text(strings.onboardingOpenSettingBtn)
+                                }
                             }
                         }
                     }
                 }
 
-                StepCard(
-                    stepTitle = strings.onboardingStepPrefix(3, strings.onboardingStep3Title),
-                    done = step3Done
-                ) {
-                    Text(
-                        text = strings.onboardingStep3Body,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = strings.onboardingShizukuHowTo,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!shizukuOk) {
-                        StatusItemRow(
-                            label = when (shizukuStatus) {
-                                ShizukuStatus.READY -> strings.onboardingShizukuReady
-                                ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
-                                ShizukuStatus.DISCONNECTED -> strings.onboardingShizukuDisconnected
-                            },
-                            ok = false
-                        ) {
-                            when (shizukuStatus) {
-                                ShizukuStatus.READY -> {}
-                                ShizukuStatus.PERMISSION_REQUIRED -> {
-                                    Button(onClick = { ShizukuHelper.requestPermission() }) {
-                                        Text(strings.onboardingApproveShizuku)
-                                    }
+                if (!step2Done) {
+                    StepCard(
+                        stepTitle = strings.onboardingStepPrefix(2, strings.onboardingStep2Title),
+                        done = step2Done
+                    ) {
+                        Text(
+                            text = strings.onboardingStep2Body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!accessibilityOk) {
+                            StatusItemRow(strings.onboardingAccLabel, false) {
+                                OutlinedButton(onClick = { PermissionHelper.openAccessibilitySettings(context) }) {
+                                    Text(strings.onboardingOpenAccBtn)
                                 }
-                                ShizukuStatus.DISCONNECTED -> {
-                                    OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
-                                        Text(strings.onboardingOpenShizuku)
+                            }
+                            Text(
+                                text = strings.onboardingAccTip,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (!overlayOk) {
+                            StatusItemRow(strings.onboardingOverlayLabel, false) {
+                                OutlinedButton(onClick = { PermissionHelper.openOverlaySettings(context) }) {
+                                    Text(strings.onboardingGrantOverlayBtn)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!step3Done) {
+                    StepCard(
+                        stepTitle = strings.onboardingStepPrefix(3, strings.onboardingStep3Title),
+                        done = step3Done
+                    ) {
+                        Text(
+                            text = strings.onboardingStep3Body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = strings.onboardingShizukuHowTo,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!shizukuOk) {
+                            StatusItemRow(
+                                label = when (shizukuStatus) {
+                                    ShizukuStatus.READY -> strings.onboardingShizukuReady
+                                    ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
+                                    ShizukuStatus.DISCONNECTED -> strings.onboardingShizukuDisconnected
+                                },
+                                ok = false
+                            ) {
+                                when (shizukuStatus) {
+                                    ShizukuStatus.READY -> {}
+                                    ShizukuStatus.PERMISSION_REQUIRED -> {
+                                        Button(onClick = { ShizukuHelper.requestPermission() }) {
+                                            Text(strings.onboardingApproveShizuku)
+                                        }
+                                    }
+                                    ShizukuStatus.DISCONNECTED -> {
+                                        OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
+                                            Text(strings.onboardingOpenShizuku)
+                                        }
                                     }
                                 }
                             }

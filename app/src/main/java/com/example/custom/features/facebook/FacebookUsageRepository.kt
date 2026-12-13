@@ -26,7 +26,6 @@ object FacebookUsageRepository {
     const val MAX_DAILY_LIMIT_MINUTES = 20
 
     private const val PREFS_NAME = "feature_facebook_limiter"
-    private const val KEY_ENABLED = "enabled"
     private const val KEY_DATE = "date_key"
     private const val KEY_USED_SECONDS = "used_seconds"
     private const val KEY_LIMIT_MINUTES = "limit_minutes"
@@ -52,7 +51,6 @@ object FacebookUsageRepository {
         }
 
         val snapshot = FacebookUsageSnapshot(
-            enabled = prefs.getBoolean(KEY_ENABLED, true),
             dateKey = today,
             usedSecondsToday = usedSeconds,
             dailyLimitMinutes = coerceDailyLimitMinutes(prefs.getInt(KEY_LIMIT_MINUTES, 10)),
@@ -62,15 +60,6 @@ object FacebookUsageRepository {
         )
         _state.value = snapshot
         return snapshot
-    }
-
-    @Synchronized
-    fun setEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ENABLED, enabled)
-            .apply()
-        load(context)
     }
 
     @Synchronized

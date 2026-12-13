@@ -73,6 +73,7 @@ class UpdateCheckWorker(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
             .build()
 
@@ -82,7 +83,7 @@ class UpdateCheckWorker(
 
     companion object {
         private const val WORK_NAME = "custom_hub_update_check"
-        private const val ACTION_SHOW_UPDATE = "com.example.custom.action.SHOW_UPDATE"
+        internal const val ACTION_SHOW_UPDATE = "com.example.custom.action.SHOW_UPDATE"
         private const val REQUEST_OPEN_UPDATE = 3101
         private const val NOTIFICATION_ID_UPDATE_AVAILABLE = 3102
         private const val CHECK_INTERVAL_HOURS = 12L

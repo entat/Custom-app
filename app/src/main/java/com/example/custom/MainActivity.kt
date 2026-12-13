@@ -1,6 +1,7 @@
 package com.example.custom
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -91,15 +92,25 @@ import com.example.custom.core.plugin.FeatureUiState
 import com.example.custom.core.system.AppUpdateChecker
 import com.example.custom.core.system.GitHubReleaseInfo
 import com.example.custom.core.system.PermissionHelper
+import com.example.custom.core.system.UpdateCheckWorker
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.features.shabbat.ShabbatLocationProvider
 import com.example.custom.features.shabbat.ShabbatScheduler
 import com.example.custom.ui.onboarding.OnboardingPrefs
 import com.example.custom.ui.onboarding.OnboardingWizardDialog
 import com.example.custom.ui.theme.CustomHubTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : ComponentActivity() {
+    private var updateOpenRequest by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == UpdateCheckWorker.ACTION_SHOW_UPDATE) updateOpenRequest++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LanguageRepository.load(this)
@@ -123,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     LocalLayoutDirection provides layoutDir,
                     LocalAppStrings provides strings
                 ) {
-                    CustomHubApp(currentLanguage = currentLang)
+                    CustomHubApp(currentLanguage = currentLang, updateOpenRequest = updateOpenRequest)
                 }
             }
         }
@@ -132,7 +143,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomHubApp(currentLanguage: AppLanguage) {
+fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -145,47 +156,64 @@ fun CustomHubApp(currentLanguage: AppLanguage) {
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
-    var pendingInstallUpdate by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var downloadedPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var downloadedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var updateFailed by remember { mutableStateOf(false) }
 
-    val installPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        val info = pendingInstallUpdate
-        if (info != null && AppUpdateChecker.canInstallUpdates(context)) {
-            AppUpdateChecker.downloadAndInstallUpdate(context, info.apkDownloadUrl)
-            updateInfo = null
-        }
-        pendingInstallUpdate = null
+    LaunchedEffect(updateOpenRequest) {
+        if (!downloading) updateInfo = AppUpdateChecker.checkForUpdate(context)
     }
 
-    LaunchedEffect(Unit) {
-        updateInfo = AppUpdateChecker.checkForUpdate(context)
-    }
-
-    if (updateInfo != null) {
+    updateInfo?.let { release ->
+        val readyFile = downloadedPath?.takeIf { downloadedTag == release.tagName }
+            ?.let { File(it) }?.takeIf { it.isFile }
         AlertDialog(
-            onDismissRequest = { updateInfo = null },
+            onDismissRequest = { if (!downloading) updateInfo = null },
             title = { Text(strings.updateAvailableTitle, fontWeight = FontWeight.Bold) },
-            text = { Text(strings.updateAvailableBody(updateInfo!!.tagName)) },
+            text = {
+                Text(if (updateFailed) strings.updateFailed else strings.updateAvailableBody(release.tagName))
+            },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val info = updateInfo ?: return@Button
-                        if (AppUpdateChecker.canInstallUpdates(context)) {
-                            AppUpdateChecker.downloadAndInstallUpdate(context, info.apkDownloadUrl)
-                            updateInfo = null
-                        } else {
-                            pendingInstallUpdate = info
-                            installPermissionLauncher.launch(AppUpdateChecker.createInstallPermissionIntent(context))
+                Button(enabled = !downloading, onClick = {
+                    updateFailed = false
+                    val file = readyFile
+                    if (file == null) {
+                        downloading = true
+                        scope.launch {
+                            try {
+                                downloadedPath = AppUpdateChecker.downloadUpdate(context, release).path
+                                downloadedTag = release.tagName
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                updateFailed = true
+                            } finally {
+                                downloading = false
+                            }
                         }
-                    },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(strings.downloadUpdateBtn)
+                    } else {
+                        try {
+                            if (AppUpdateChecker.canInstallUpdates(context)) {
+                                AppUpdateChecker.openInstaller(context, file)
+                                updateInfo = null
+                            } else {
+                                context.startActivity(AppUpdateChecker.createInstallPermissionIntent(context))
+                            }
+                        } catch (_: Exception) {
+                            updateFailed = true
+                        }
+                    }
+                }) {
+                    Text(when {
+                        downloading -> strings.updateDownloading
+                        readyFile != null -> strings.updateInstall
+                        else -> strings.downloadUpdateBtn
+                    })
                 }
             },
             dismissButton = {
-                TextButton(onClick = { updateInfo = null }) {
+                TextButton(enabled = !downloading, onClick = { updateInfo = null }) {
                     Text(strings.close)
                 }
             }
