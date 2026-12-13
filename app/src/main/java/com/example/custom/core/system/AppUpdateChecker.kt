@@ -28,8 +28,8 @@ object AppUpdateChecker {
         runCatching {
             val currentVersionName = runCatching {
                 val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                pInfo.versionName ?: "1.0.12"
-            }.getOrDefault("1.0.12")
+                pInfo.versionName ?: "1.0.13"
+            }.getOrDefault("1.0.13")
 
             val url = URL(GITHUB_LATEST_RELEASE_URL)
             val connection = (url.openConnection() as HttpURLConnection).apply {
