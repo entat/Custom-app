@@ -9,9 +9,9 @@ import com.example.custom.core.system.ShizukuHelper
 class CustomApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        LanguageRepository.load(this)
-        NotificationHelper.ensureChannels(this)
-        ShizukuHelper.init()
-        FeatureRegistry.onAppStart(this)
+        runCatching { LanguageRepository.load(this) }
+        runCatching { NotificationHelper.ensureChannels(this) }
+        runCatching { ShizukuHelper.init() }
+        runCatching { FeatureRegistry.onAppStart(this) }
     }
 }
