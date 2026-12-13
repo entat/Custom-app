@@ -1,13 +1,16 @@
 package com.example.custom.features.facebook
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Locale
 
 data class FacebookDetectionResult(
     val detected: Boolean,
     val sourceLabel: String = "",
-    val packageName: String = ""
+    val packageName: String = "",
+    val isBrowser: Boolean = false,
+    val browserContentBounds: Rect? = null
 )
 
 /**
@@ -35,7 +38,8 @@ object FacebookWindowDetector {
         if (!windows.isNullOrEmpty()) {
             for (window in windows) {
                 val root = window.root ?: continue
-                val result = inspectWindowRoot(root, ownPackageName, includeMessengerApp)
+                val result = inspectWindowRoot(root, ownPackageName, includeMessengerApp,
+                    allowBrowserBlock = window.isActive || window.isFocused)
                 if (result.detected) return result
             }
         }
@@ -44,10 +48,76 @@ object FacebookWindowDetector {
         return inspectWindowRoot(activeRoot, ownPackageName, includeMessengerApp)
     }
 
+    private fun inspectBrowser(root: AccessibilityNodeInfo, pkg: String): FacebookDetectionResult {
+        val queue = ArrayDeque<NodeVisit>()
+        queue.add(NodeVisit(root, false, 0))
+        var visited = 0
+        var facebookAddress = false
+        var addressFocused = false
+        var addressBounds: Rect? = null
+        var contentBounds: Rect? = null
+        try {
+            while (queue.isNotEmpty() && visited++ < MAX_NODES_PER_WINDOW) {
+                val visit = queue.removeFirst()
+                val node = visit.node
+                try {
+                    if (!node.isVisibleToUser && node !== root) continue
+                    val isWebContent = node.className?.toString() == "android.webkit.WebView"
+                    if (isWebContent) {
+                        val bounds = Rect().also(node::getBoundsInScreen)
+                        if (!bounds.isEmpty && (contentBounds == null ||
+                            bounds.width().toLong() * bounds.height() >
+                            contentBounds.width().toLong() * contentBounds.height())) contentBounds = bounds
+                        // Web content can contain links and labels that look like an address bar.
+                        continue
+                    }
+                    val id = node.viewIdResourceName?.substringAfterLast('/')
+                    if (FacebookUrlMatcher.isBrowserAddressBar(id)) {
+                        addressFocused = addressFocused || node.isFocused
+                        if (FacebookUrlMatcher.isFacebookUrlText(node.text?.toString()) ||
+                            FacebookUrlMatcher.isFacebookUrlText(node.contentDescription?.toString())) {
+                            facebookAddress = true
+                            addressBounds = Rect().also(node::getBoundsInScreen)
+                        }
+                    }
+                    if (visit.depth < MAX_DEPTH) {
+                        for (i in 0 until node.childCount) {
+                            if (visited + queue.size >= MAX_NODES_PER_WINDOW) break
+                            val child = node.getChild(i) ?: continue
+                            queue.add(NodeVisit(child, false, visit.depth + 1))
+                        }
+                    }
+                } finally {
+                    if (node !== root) recycle(node)
+                }
+            }
+        } finally {
+            while (queue.isNotEmpty()) {
+                val node = queue.removeFirst().node
+                if (node !== root) recycle(node)
+            }
+        }
+        if (!facebookAddress || addressFocused) return FacebookDetectionResult(false)
+        val bounds = contentBounds?.let { content ->
+            addressBounds?.takeUnless(Rect::isEmpty)?.let { bar ->
+                BrowserPageBounds.clipToContent(
+                    BrowserPageBounds(content.left, content.top, content.right, content.bottom),
+                    BrowserPageBounds(bar.left, bar.top, bar.right, bar.bottom)
+                )?.let { Rect(it.left, it.top, it.right, it.bottom) }
+            }
+        }
+        return FacebookDetectionResult(true, "Browser ($pkg)", pkg, isBrowser = true,
+            browserContentBounds = bounds)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recycle(node: AccessibilityNodeInfo) = node.recycle()
+
     private fun inspectWindowRoot(
         root: AccessibilityNodeInfo,
         ownPackageName: String,
-        includeMessengerApp: Boolean
+        includeMessengerApp: Boolean,
+        allowBrowserBlock: Boolean = true
     ): FacebookDetectionResult {
         val queue = ArrayDeque<NodeVisit>()
         try {
@@ -67,6 +137,10 @@ object FacebookWindowDetector {
 
             val isBrowser = FacebookUrlMatcher.isKnownBrowserPackage(pkg)
             val isWebApk = FacebookUrlMatcher.isWebApkPackage(pkg)
+            if (isBrowser && !isWebApk) {
+                if (!allowBrowserBlock) return FacebookDetectionResult(false)
+                return inspectBrowser(root, pkg)
+            }
             val collectedWebViewTexts = ArrayList<String>(24)
             var hasWebViewNode = false
             var visited = 0

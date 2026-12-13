@@ -22,11 +22,13 @@ class FacebookAccessibilityDelegate(
     private var lastEventScanMs = 0L
     private var lastBlockActionMs = 0L
     private var consecutiveBlocks = 0
+    private val browserOverlay = FacebookBrowserPageOverlay()
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
         val snapshot = FacebookUsageRepository.load(appContext)
         if (!snapshot.enabled) {
             overlay.dismiss()
+            browserOverlay.dismiss()
             return
         }
 
@@ -44,9 +46,10 @@ class FacebookAccessibilityDelegate(
 
         FacebookUsageRepository.updatePresence(appContext, detection.detected, detection.sourceLabel)
         if (detection.detected && snapshot.isLimitReached) {
-            enforceBlock(service, detection.sourceLabel, detection.packageName, snapshot.dailyLimitMinutes)
-        } else if (!detection.detected) {
+            enforceBlock(service, detection, snapshot.dailyLimitMinutes)
+        } else {
             consecutiveBlocks = 0
+            browserOverlay.dismiss()
         }
     }
 
@@ -54,6 +57,7 @@ class FacebookAccessibilityDelegate(
         val snapshot = FacebookUsageRepository.load(appContext)
         if (!snapshot.enabled) {
             overlay.dismiss()
+            browserOverlay.dismiss()
             return
         }
 
@@ -66,31 +70,40 @@ class FacebookAccessibilityDelegate(
         if (!detection.detected) {
             FacebookUsageRepository.updatePresence(appContext, onFacebook = false)
             consecutiveBlocks = 0
+            browserOverlay.dismiss()
             return
         }
 
         val updated = FacebookUsageRepository.recordSecondOnFacebook(appContext, detection.sourceLabel)
         if (updated.isLimitReached) {
-            enforceBlock(service, detection.sourceLabel, detection.packageName, updated.dailyLimitMinutes)
+            enforceBlock(service, detection, updated.dailyLimitMinutes)
+        } else {
+            browserOverlay.dismiss()
         }
     }
 
     private fun enforceBlock(
         service: AccessibilityService,
-        sourceLabel: String,
-        packageName: String,
+        detection: FacebookDetectionResult,
         limitMinutes: Int
     ) {
+        if (detection.isBrowser) {
+            consecutiveBlocks = 0
+            overlay.dismiss()
+            val bounds = detection.browserContentBounds
+            if (bounds != null) browserOverlay.show(service, bounds, limitMinutes)
+            else browserOverlay.dismiss()
+            return
+        }
+        browserOverlay.dismiss()
         val now = SystemClock.elapsedRealtime()
         if (now - lastBlockActionMs < 700L) return
         lastBlockActionMs = now
         consecutiveBlocks++
-
-        val isNativeFbApp = FacebookUrlMatcher.isFacebookPackage(packageName, includeMessengerApp = true)
-        if (isNativeFbApp || consecutiveBlocks >= 2) {
+        val sourceLabel = detection.sourceLabel
+        if (FacebookUrlMatcher.isFacebookPackage(detection.packageName, includeMessengerApp = true) || consecutiveBlocks >= 2) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         } else {
-            // For browsers / Custom Tabs / in-app WebViews, Back exits the Facebook tab/WebView first
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         }
 
@@ -105,5 +118,6 @@ class FacebookAccessibilityDelegate(
 
     override fun onDestroy() {
         overlay.dismiss()
+        browserOverlay.dismiss()
     }
 }

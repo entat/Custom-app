@@ -76,6 +76,12 @@ object FacebookUrlMatcher {
         "url"
     )
 
+    private val browserAddressBarIds = (urlBarIdKeywords - "url" - "search_box_text").toSet() +
+        setOf("url", "location_bar_edit_text", "url_bar_text", "url_bar_title")
+
+    internal fun isBrowserAddressBar(resourceId: String?): Boolean =
+        resourceId?.lowercase(Locale.ROOT) in browserAddressBarIds
+
     private val urlExtractRegex = Regex(
         """(?:https?://)?([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)(?::\d+)?(?:/[^\s]*)?""",
         RegexOption.IGNORE_CASE

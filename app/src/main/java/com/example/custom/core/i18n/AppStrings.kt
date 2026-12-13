@@ -106,6 +106,7 @@ data class AppStrings(
     val fbChannelsTitle: String,
     val fbChannelsBody: String,
     val fbBlockedOverlayTitle: String,
+    val fbBrowserLimit: (Int) -> String,
     val fbBlockedOverlayBody: (Int, String) -> String,
     val fbReturnHomeBtn: String,
     val fbSourceNativeApp: String,
@@ -368,6 +369,7 @@ data class AppStrings(
                 "• דפדפנים פנימיים (Chrome Custom Tabs ו-WebView) בתוך Messenger, WhatsApp, Telegram, Instagram, Gmail ואפליקציות אחרות\n" +
                 "• אפליקציות WebAPK / PWA שהותקנו למסך הבית וחלונות מפוצלים (Split-Screen)",
             fbBlockedOverlayTitle = "הזמן היומי בפייסבוק הסתיים",
+            fbBrowserLimit = { limit -> "הגעת למגבלת פייסבוק של $limit דקות היום. אפשר לעבור ללשונית אחרת או להזין כתובת חדשה." },
             fbBlockedOverlayBody = { limit, src -> "הגעת למגבלה היומית של $limit דקות.\nהגישה דרך $src נחסמה עד חצות." },
             fbReturnHomeBtn = "חזור למסך הבית",
             fbSourceNativeApp = "אפליקציית Facebook",
@@ -627,6 +629,7 @@ data class AppStrings(
                 "• In-app browsers (Chrome Custom Tabs & WebViews) inside Messenger, WhatsApp, Telegram, Instagram, Gmail, and others\n" +
                 "• Installed WebAPKs / PWAs and Split-Screen windows",
             fbBlockedOverlayTitle = "Daily Facebook Time Finished",
+            fbBrowserLimit = { limit -> "You reached your $limit-minute Facebook limit today. Switch tabs or enter a new address to keep browsing." },
             fbBlockedOverlayBody = { limit, src -> "You reached your $limit-minute daily limit.\nAccess via $src is blocked until midnight." },
             fbReturnHomeBtn = "Return Home",
             fbSourceNativeApp = "Facebook App",
