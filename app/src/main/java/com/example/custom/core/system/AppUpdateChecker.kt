@@ -18,7 +18,7 @@ data class GitHubReleaseInfo(
 object AppUpdateChecker {
     private const val GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/entat/Custom-app/releases/latest"
 
-    suspend fun checkForUpdate(currentVersionName: String = "1.0.0"): GitHubReleaseInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(currentVersionName: String = "1.0.7"): GitHubReleaseInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val url = URL(GITHUB_LATEST_RELEASE_URL)
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -30,7 +30,7 @@ object AppUpdateChecker {
             if (connection.responseCode != 200) return@runCatching null
             val responseString = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(responseString)
-            val tagName = json.optString("tag_name", "v1.0.0")
+            val tagName = json.optString("tag_name", "v1.0.7")
             val htmlUrl = json.optString("html_url", "https://github.com/entat/Custom-app/releases")
 
             val assets = json.optJSONArray("assets")
@@ -49,7 +49,7 @@ object AppUpdateChecker {
             val cleanedLatest = tagName.removePrefix("v").trim()
             val cleanedCurrent = currentVersionName.removePrefix("v").trim()
 
-            if (cleanedLatest != cleanedCurrent && cleanedLatest.isNotBlank()) {
+            if (isNewerVersion(cleanedCurrent, cleanedLatest)) {
                 GitHubReleaseInfo(
                     tagName = tagName,
                     releaseUrl = htmlUrl,
@@ -59,6 +59,19 @@ object AppUpdateChecker {
                 null
             }
         }.getOrNull()
+    }
+
+    private fun isNewerVersion(current: String, latest: String): Boolean {
+        val currParts = current.split(".").map { it.toIntOrNull() ?: 0 }
+        val lateParts = latest.split(".").map { it.toIntOrNull() ?: 0 }
+
+        for (i in 0 until maxOf(currParts.size, lateParts.size)) {
+            val c = currParts.getOrElse(i) { 0 }
+            val l = lateParts.getOrElse(i) { 0 }
+            if (l > c) return true
+            if (l < c) return false
+        }
+        return false
     }
 
     fun openDownloadUrl(context: Context, url: String) {
