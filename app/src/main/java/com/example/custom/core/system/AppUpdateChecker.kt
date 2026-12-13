@@ -28,8 +28,8 @@ object AppUpdateChecker {
         runCatching {
             val currentVersionName = runCatching {
                 val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                pInfo.versionName ?: "1.0.0"
-            }.getOrDefault("1.0.0")
+                pInfo.versionName ?: "1.0.12"
+            }.getOrDefault("1.0.12")
 
             val url = URL(GITHUB_LATEST_RELEASE_URL)
             val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -41,7 +41,7 @@ object AppUpdateChecker {
             if (connection.responseCode != 200) return@runCatching null
             val responseString = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(responseString)
-            val tagName = json.optString("tag_name", "v1.0.0")
+            val tagName = json.optString("tag_name", "v1.0.12")
             val htmlUrl = json.optString("html_url", "https://github.com/entat/Custom-app/releases")
 
             val assets = json.optJSONArray("assets")
@@ -73,16 +73,13 @@ object AppUpdateChecker {
     }
 
     private fun isNewerVersion(current: String, latest: String): Boolean {
-        val currParts = current.split(".").map { it.toIntOrNull() ?: 0 }
-        val lateParts = latest.split(".").map { it.toIntOrNull() ?: 0 }
+        val currParts = current.removePrefix("v").trim().split(".").map { it.toIntOrNull() ?: 0 }
+        val lateParts = latest.removePrefix("v").trim().split(".").map { it.toIntOrNull() ?: 0 }
 
-        for (i in 0 until maxOf(currParts.size, lateParts.size)) {
-            val c = currParts.getOrElse(i) { 0 }
-            val l = lateParts.getOrElse(i) { 0 }
-            if (l > c) return true
-            if (l < c) return false
-        }
-        return false
+        val currNum = (currParts.getOrElse(0) { 0 } * 10000) + (currParts.getOrElse(1) { 0 } * 100) + currParts.getOrElse(2) { 0 }
+        val lateNum = (lateParts.getOrElse(0) { 0 } * 10000) + (lateParts.getOrElse(1) { 0 } * 100) + lateParts.getOrElse(2) { 0 }
+
+        return lateNum > currNum
     }
 
     fun downloadAndInstallUpdate(context: Context, apkUrl: String) {
