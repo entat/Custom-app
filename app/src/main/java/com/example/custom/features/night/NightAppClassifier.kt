@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
+import com.example.custom.core.i18n.AppStrings
 import java.util.Locale
 
 enum class AppNightDisposition {
@@ -23,10 +24,6 @@ data class ClassifiedApp(
     val isSystemSafeLocked: Boolean
 )
 
-/**
- * Smart on-device classifier that inspects installed apps using Android's ApplicationInfo categories,
- * system intents (Dialer, Launcher, IME, Browser, SMS), and semantic package/name heuristics.
- */
 object NightAppClassifier {
 
     private val systemSafeExactPackages = setOf(
@@ -82,9 +79,6 @@ object NightAppClassifier {
             lower == "com.google.android.gms"
     }
 
-    /**
-     * Pure-logic classification function suitable for both runtime inspection and JVM unit testing.
-     */
     fun classifyRuleBased(
         packageName: String,
         appLabel: String,
@@ -95,36 +89,37 @@ object NightAppClassifier {
         isDialerOrSmsHandler: Boolean,
         ownPackageName: String,
         launcherPackages: Set<String> = emptySet(),
-        imePackages: Set<String> = emptySet()
+        imePackages: Set<String> = emptySet(),
+        strings: AppStrings = AppStrings.Hebrew
     ): Pair<AppNightDisposition, String> {
         if (isAlwaysSystemSafe(packageName, ownPackageName, launcherPackages, imePackages)) {
-            return AppNightDisposition.ALWAYS_SYSTEM_SAFE to "רכיב מערכת חיוני"
+            return AppNightDisposition.ALWAYS_SYSTEM_SAFE to strings.nightReasonSystemSafe
         }
 
         if (isDialerOrSmsHandler) {
-            return AppNightDisposition.ESSENTIAL_ALLOWED to "שיחות / הודעות SMS חיוניות"
+            return AppNightDisposition.ESSENTIAL_ALLOWED to strings.nightReasonDialerSms
         }
 
         if (isBrowserIntentHandler) {
-            return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: דפדפן אינטרנט"
+            return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonBrowser
         }
 
         if (isGameFlag || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && androidCategory == ApplicationInfo.CATEGORY_GAME)) {
-            return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: משחק"
+            return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonGame
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             when (androidCategory) {
                 ApplicationInfo.CATEGORY_SOCIAL ->
-                    return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: רשת חברתית"
+                    return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonSocial
                 ApplicationInfo.CATEGORY_VIDEO ->
-                    return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: וידאו וסטרימינג"
+                    return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonVideo
                 ApplicationInfo.CATEGORY_NEWS ->
-                    return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: חדשות ותוכן"
+                    return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonNews
                 ApplicationInfo.CATEGORY_AUDIO ->
-                    return AppNightDisposition.DISTRACTING_BLOCKED to "זוהה: מוזיקה ואודיו"
+                    return AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonAudio
                 ApplicationInfo.CATEGORY_MAPS ->
-                    return AppNightDisposition.ESSENTIAL_ALLOWED to "זוהה: ניווט ומפות"
+                    return AppNightDisposition.ESSENTIAL_ALLOWED to strings.nightReasonMaps
             }
         }
 
@@ -133,32 +128,33 @@ object NightAppClassifier {
         if (distractingKeywords.any { combined.contains(it) }) {
             val reason = when {
                 combined.contains("facebook") || combined.contains("instagram") || combined.contains("tiktok") ||
-                    combined.contains("twitter") || combined.contains("reddit") -> "זוהה: רשת חברתית"
+                    combined.contains("twitter") || combined.contains("reddit") -> strings.nightReasonSocial
                 combined.contains("youtube") || combined.contains("netflix") || combined.contains("spotify") ->
-                    "זוהה: מדיה וסטרימינג"
+                    strings.nightReasonVideo
                 combined.contains("chrome") || combined.contains("browser") || combined.contains("firefox") ->
-                    "זוהה: דפדפן"
+                    strings.nightReasonBrowser
                 combined.contains("whatsapp") || combined.contains("telegram") || combined.contains("discord") ||
-                    combined.contains("orca") -> "זוהה: צ׳אט שעלול להסיח דעת"
-                else -> "זוהה: אפליקציה מסיחת דעת"
+                    combined.contains("orca") -> strings.nightReasonChat
+                else -> strings.nightReasonDistracting
             }
             return AppNightDisposition.DISTRACTING_BLOCKED to reason
         }
 
         if (essentialKeywords.any { combined.contains(it) }) {
-            return AppNightDisposition.ESSENTIAL_ALLOWED to "זוהה: אפליקציה נחוצה"
+            return AppNightDisposition.ESSENTIAL_ALLOWED to strings.nightReasonEssential
         }
 
         return if (isSystemApp) {
-            AppNightDisposition.ESSENTIAL_ALLOWED to "שירות מערכת"
+            AppNightDisposition.ESSENTIAL_ALLOWED to strings.nightReasonSystemService
         } else {
-            AppNightDisposition.DISTRACTING_BLOCKED to "סווג כלא-חיוני לשעות הלילה"
+            AppNightDisposition.DISTRACTING_BLOCKED to strings.nightReasonDefaultNonEssential
         }
     }
 
     fun scanInstalledApps(
         context: Context,
-        config: NightModeConfig
+        config: NightModeConfig,
+        strings: AppStrings = AppStrings.forContext(context)
     ): List<ClassifiedApp> {
         val pm = context.packageManager
         val launcherPkgs = queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
@@ -217,7 +213,8 @@ object NightAppClassifier {
                     isDialerOrSmsHandler = pkg in dialerPkgs || pkg in smsPkgs,
                     ownPackageName = context.packageName,
                     launcherPackages = launcherPkgs,
-                    imePackages = imePkgs
+                    imePackages = imePkgs,
+                    strings = strings
                 )
 
                 val isLockedSafe = disposition == AppNightDisposition.ALWAYS_SYSTEM_SAFE
@@ -246,6 +243,7 @@ object NightAppClassifier {
         config: NightModeConfig
     ): Pair<Boolean, String> {
         if (packageName.isBlank()) return true to ""
+        val strings = AppStrings.forContext(context)
         val pm = context.packageManager
         val launcherPkgs = queryPackagesForIntent(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
         val imePkgs = runCatching {
@@ -254,13 +252,13 @@ object NightAppClassifier {
         }.getOrDefault(emptySet())
 
         if (isAlwaysSystemSafe(packageName, context.packageName, launcherPkgs, imePkgs)) {
-            return true to "רכיב מערכת חיוני"
+            return true to strings.nightReasonSystemSafe
         }
         if (packageName in config.customAllowedPackages) {
-            return true to "אושר ידנית על ידך"
+            return true to strings.nightReasonManualAllowed
         }
         if (packageName in config.customBlockedPackages) {
-            return false to "נחסם ידנית לשעות הלילה"
+            return false to strings.nightReasonManualBlocked
         }
 
         val appInfo = runCatching {
@@ -299,7 +297,8 @@ object NightAppClassifier {
             isDialerOrSmsHandler = packageName in dialerPkgs || packageName in smsPkgs,
             ownPackageName = context.packageName,
             launcherPackages = launcherPkgs,
-            imePackages = imePkgs
+            imePackages = imePkgs,
+            strings = strings
         )
         return (disposition != AppNightDisposition.DISTRACTING_BLOCKED) to reason
     }

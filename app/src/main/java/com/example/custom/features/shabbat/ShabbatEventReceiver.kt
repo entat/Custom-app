@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.notifications.NotificationHelper
 import com.example.custom.core.system.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ class ShabbatEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val appContext = context.applicationContext
         val action = intent?.action ?: return
+        val strings = AppStrings.forContext(appContext)
 
         when (action) {
             ACTION_PRE_SHABBAT_REFRESH -> {
@@ -38,13 +40,12 @@ class ShabbatEventReceiver : BroadcastReceiver() {
                 val pendingResult = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        // Try a quick final location check before turning Location off
                         if (!cfg.isShabbatModeActive) {
                             ShabbatLocationProvider.refreshAndSaveLocation(appContext)
                         }
                         val summary = ShabbatDeviceController.enterShabbatMode(appContext)
                         ShabbatScheduler.scheduleAll(appContext)
-                        postStatusNotification(appContext, "שבת שלום — מצב שבת הופעל", summary)
+                        postStatusNotification(appContext, strings.shabbatNotifEntryTitle, summary)
                     } finally {
                         pendingResult.finish()
                     }
@@ -65,10 +66,9 @@ class ShabbatEventReceiver : BroadcastReceiver() {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val summary = ShabbatDeviceController.exitShabbatMode(appContext)
-                        // Re-fetch location once Location is restored, then schedule next week
                         ShabbatLocationProvider.refreshAndSaveLocation(appContext)
                         ShabbatScheduler.scheduleAll(appContext)
-                        postStatusNotification(appContext, "שבוע טוב — מצב שבת כובה", summary)
+                        postStatusNotification(appContext, strings.shabbatNotifExitTitle, summary)
                     } finally {
                         pendingResult.finish()
                     }

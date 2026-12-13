@@ -6,6 +6,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.core.system.PermissionHelper
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -88,7 +89,8 @@ object ShabbatLocationProvider {
         val fallback = String.format(Locale.US, "%.3f, %.3f", lat, lon)
         if (!Geocoder.isPresent()) return fallback
         return runCatching {
-            val geocoder = Geocoder(context, Locale("he"))
+            val locale = LanguageRepository.effectiveLocale(LanguageRepository.load(context))
+            val geocoder = Geocoder(context, locale)
             val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 suspendCancellableCoroutine { cont ->
                     geocoder.getFromLocation(lat, lon, 1) { list ->

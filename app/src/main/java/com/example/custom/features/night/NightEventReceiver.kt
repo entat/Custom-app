@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.notifications.NotificationHelper
 import com.example.custom.core.system.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ class NightEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val appContext = context.applicationContext
         val action = intent?.action ?: return
+        val strings = AppStrings.forContext(appContext)
 
         when (action) {
             ACTION_NIGHT_START -> {
@@ -26,7 +28,7 @@ class NightEventReceiver : BroadcastReceiver() {
                     try {
                         val summary = NightModeController.enterNightMode(appContext)
                         NightModeScheduler.scheduleNext(appContext)
-                        postNotification(appContext, "מצב לילה הופעל — זמן לישון", summary)
+                        postNotification(appContext, strings.nightNotifEnteredTitle, summary)
                     } finally {
                         pending.finish()
                     }
@@ -41,7 +43,7 @@ class NightEventReceiver : BroadcastReceiver() {
                     try {
                         val summary = NightModeController.exitNightMode(appContext)
                         NightModeScheduler.scheduleNext(appContext)
-                        postNotification(appContext, "מצב לילה הסתיים", summary)
+                        postNotification(appContext, strings.nightNotifExitedTitle, summary)
                     } finally {
                         pending.finish()
                     }

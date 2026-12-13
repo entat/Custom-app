@@ -2,34 +2,30 @@ package com.example.custom.features.night
 
 import android.app.NotificationManager
 import android.content.Context
+import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
 
-/**
- * Performs optional elevated Night Sleep Mode actions at 00:30 / 07:00:
- * - Force-stops currently running non-essential apps via Shizuku
- * - Toggles bedtime grayscale display (via Shizuku) and DND (if granted)
- */
 object NightModeController {
 
     suspend fun enterNightMode(context: Context): String {
         val cfg = NightModeRepository.load(context)
+        val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
         val actions = mutableListOf<String>()
 
         if (cfg.forceStopWithShizuku && useShizuku) {
-            val classified = NightAppClassifier.scanInstalledApps(context, cfg)
+            val classified = NightAppClassifier.scanInstalledApps(context, cfg, strings)
             val toStop = classified.filter { !it.effectiveAllowed && !it.isSystemSafeLocked }
             if (toStop.isNotEmpty()) {
-                // Batch force-stop in chunks to keep shell invocation fast
                 toStop.chunked(25).forEach { chunk ->
                     val cmd = chunk.joinToString("; ") { app ->
                         "am force-stop ${app.packageName}"
                     }
                     ShizukuHelper.runShellCommand(context, cmd)
                 }
-                actions.add("נסגרו ${toStop.size} אפליקציות מסיחות דעת")
+                actions.add(strings.nightControllerForceStopped(toStop.size))
             }
         }
 
@@ -38,7 +34,7 @@ object NightModeController {
                 context,
                 "settings put secure accessibility_display_daltonizer_enabled 1 && settings put secure accessibility_display_daltonizer 0"
             )
-            actions.add("מצב שחור-לבן הופעל")
+            actions.add(strings.nightControllerGrayscaleOn)
         }
 
         if (cfg.enableDndAtNight && PermissionHelper.hasNotificationPolicyAccess(context)) {
@@ -46,13 +42,13 @@ object NightModeController {
                 context.getSystemService(NotificationManager::class.java)
                     ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             }
-            actions.add("נא לא להפריע הופעל")
+            actions.add(strings.nightControllerDndOn)
         }
 
         val summary = if (actions.isNotEmpty()) {
             actions.joinToString(" • ")
         } else {
-            "חסימת אפליקציות לא-חיוניות פעילה עד ${NightModeConfig.formatMinutes(cfg.endMinutesOfDay)}"
+            strings.nightControllerActiveFallback(NightModeConfig.formatMinutes(cfg.endMinutesOfDay))
         }
 
         NightModeRepository.update(context) {
@@ -63,6 +59,7 @@ object NightModeController {
 
     suspend fun exitNightMode(context: Context): String {
         val cfg = NightModeRepository.load(context)
+        val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
 
         if (cfg.enableGrayscaleAtNight && useShizuku) {
@@ -79,7 +76,7 @@ object NightModeController {
             }
         }
 
-        val summary = "בוקר טוב! מצב הלילה הסתיים — כל האפליקציות זמינות כרגיל"
+        val summary = strings.nightControllerMorningSummary
         NightModeRepository.update(context) {
             it.copy(isNightSessionActive = false, lastActionSummary = summary)
         }

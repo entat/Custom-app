@@ -24,21 +24,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.ui.theme.CustomHubTheme
 
 class NightBlockedActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val appName = intent.getStringExtra(EXTRA_APP_NAME).orEmpty().ifBlank { "האפליקציה" }
+        val strings = AppStrings.forContext(this)
+        val layoutDir = LanguageRepository.layoutDirection(LanguageRepository.load(this))
+        val appName = intent.getStringExtra(EXTRA_APP_NAME).orEmpty().ifBlank { "App" }
         val reason = intent.getStringExtra(EXTRA_REASON).orEmpty()
         val endTime = intent.getStringExtra(EXTRA_END_TIME).orEmpty().ifBlank { "07:00" }
 
         setContent {
             CustomHubTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -58,21 +61,20 @@ class NightBlockedActivity : ComponentActivity() {
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Text(
-                                text = "מצב לילה פעיל — זמן לישון",
+                                text = strings.nightOverlayTitle,
                                 style = MaterialTheme.typography.headlineSmall,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            val reasonLine = if (reason.isNotBlank()) " ($reason)" else ""
                             Text(
-                                text = "האפליקציה $appName$reasonLine סגורה עד השעה $endTime.\nבשעות אלו מותרות רק אפליקציות נחוצות.",
+                                text = strings.nightOverlayBody(appName, reason, endTime),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(28.dp))
                             Button(onClick = { goHome() }) {
-                                Text("חזרה למסך הבית")
+                                Text(strings.fbReturnHomeBtn)
                             }
                         }
                     }

@@ -30,12 +30,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.custom.core.accessibility.HubAccessibilityService
+import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
@@ -65,24 +67,24 @@ fun OnboardingWizardDialog(
     onComplete: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val serviceRunning by HubAccessibilityService.isRunning.collectAsState()
     val shizukuStatus by ShizukuHelper.status.collectAsState()
 
-    // Re-read permission checks whenever resumeTrigger increments
-    val locAndNotifOk = rememberCheck(resumeTrigger) {
+    val locAndNotifOk = remember(resumeTrigger) {
         PermissionHelper.hasLocationPermission(context) &&
             PermissionHelper.hasNotificationPermission(context)
     }
-    val bgLocOk = rememberCheck(resumeTrigger) {
+    val bgLocOk = remember(resumeTrigger) {
         PermissionHelper.hasBackgroundLocationPermission(context)
     }
-    val exactAlarmOk = rememberCheck(resumeTrigger) {
+    val exactAlarmOk = remember(resumeTrigger) {
         PermissionHelper.canScheduleExactAlarms(context)
     }
-    val accessibilityOk = serviceRunning || rememberCheck(resumeTrigger) {
+    val accessibilityOk = serviceRunning || remember(resumeTrigger) {
         PermissionHelper.isAccessibilityServiceEnabled(context)
     }
-    val overlayOk = rememberCheck(resumeTrigger) {
+    val overlayOk = remember(resumeTrigger) {
         PermissionHelper.canDrawOverlays(context)
     }
     val shizukuOk = shizukuStatus == ShizukuStatus.READY
@@ -97,13 +99,13 @@ fun OnboardingWizardDialog(
         title = {
             Column {
                 Text(
-                    text = "הגדרת Custom Hub — צעד אחר צעד",
+                    text = strings.onboardingTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "הושלמו $completedSteps מתוך 3 שלבים כדי שכל האוטומציות יעבדו אוטומטית",
+                    text = strings.onboardingProgress(completedSteps, 3),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -116,86 +118,82 @@ fun OnboardingWizardDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Step 1: Location, Background Location, Notifications, Exact Alarm
                 StepCard(
-                    stepNumber = 1,
-                    title = "מיקום (כולל ברקע), התראות ותזמון מדויק",
+                    stepTitle = strings.onboardingStepPrefix(1, strings.onboardingStep1Title),
                     done = step1Done
                 ) {
                     Text(
-                        text = "דרוש לחישוב שקיעה וצאת הכוכבים לפי מיקומך, להפעלת מצב שבת ומצב לילה בדיוק בזמן, ולשעון המעורר ב-09:00.",
+                        text = strings.onboardingStep1Body,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StatusItemRow("מיקום והתראות", locAndNotifOk) {
-                        OutlinedButton(onClick = onRequestRuntimePermissions) { Text("אשר") }
+                    StatusItemRow(strings.onboardingLocNotifLabel, locAndNotifOk) {
+                        OutlinedButton(onClick = onRequestRuntimePermissions) {
+                            Text(strings.onboardingGrantBtn)
+                        }
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        StatusItemRow("מיקום ברקע ('אפשר תמיד')", bgLocOk) {
+                        StatusItemRow(strings.onboardingBgLocLabel, bgLocOk) {
                             OutlinedButton(
                                 onClick = onRequestBackgroundLocation,
                                 enabled = PermissionHelper.hasLocationPermission(context)
-                            ) { Text("אשר ברקע") }
+                            ) { Text(strings.onboardingGrantBgBtn) }
                         }
                     }
-                    StatusItemRow("תזמון מדויק (Exact Alarm)", exactAlarmOk) {
+                    StatusItemRow(strings.onboardingExactAlarmLabel, exactAlarmOk) {
                         OutlinedButton(onClick = { PermissionHelper.openExactAlarmSettings(context) }) {
-                            Text("פתח הגדרה")
+                            Text(strings.onboardingOpenSettingBtn)
                         }
                     }
                 }
 
-                // Step 2: Accessibility + Display Over Other Apps
                 StepCard(
-                    stepNumber = 2,
-                    title = "שירות נגישות + תצוגה מעל אפליקציות",
+                    stepTitle = strings.onboardingStepPrefix(2, strings.onboardingStep2Title),
                     done = step2Done
                 ) {
                     Text(
-                        text = "דרוש לזיהוי וחסימת פייסבוק (באפליקציה, בכל דפדפן, ב-Messenger וב-WebView) ולחסימת אפליקציות במצב שינה (00:30–07:00).",
+                        text = strings.onboardingStep2Body,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StatusItemRow("שירות נגישות Custom Hub", accessibilityOk) {
+                    StatusItemRow(strings.onboardingAccLabel, accessibilityOk) {
                         OutlinedButton(onClick = { PermissionHelper.openAccessibilitySettings(context) }) {
-                            Text("פתח נגישות")
+                            Text(strings.onboardingOpenAccBtn)
                         }
                     }
                     if (!accessibilityOk) {
                         Text(
-                            text = "טיפ: במסך שייפתח בחר 'אפליקציות מותקנות' ← 'Custom Hub' ← הדלק.",
+                            text = strings.onboardingAccTip,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    StatusItemRow("תצוגה מעל אפליקציות", overlayOk) {
+                    StatusItemRow(strings.onboardingOverlayLabel, overlayOk) {
                         OutlinedButton(onClick = { PermissionHelper.openOverlaySettings(context) }) {
-                            Text("אשר תצוגה")
+                            Text(strings.onboardingGrantOverlayBtn)
                         }
                     }
                 }
 
-                // Step 3: Shizuku
                 StepCard(
-                    stepNumber = 3,
-                    title = "חיבור Shizuku (למצב שבת וכיבוי בלילה)",
+                    stepTitle = strings.onboardingStepPrefix(3, strings.onboardingStep3Title),
                     done = step3Done
                 ) {
                     Text(
-                        text = "מאפשר לכבות אוטומטית Wi-Fi, בלוטות׳, מיקום וחיסכון סוללה בשבת (ולשחזר במוצ״ש), וכן לסגור אפליקציות פתוחות ב-00:30.",
+                        text = strings.onboardingStep3Body,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "הדרכה: פתח את אפליקציית Shizuku בטלפון ← הפעל דרך 'ניפוי באגים אלחוטי' (Wireless Debugging) ← חזור לכאן ולחץ 'אשר Shizuku'.",
+                        text = strings.onboardingShizukuHowTo,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     StatusItemRow(
                         label = when (shizukuStatus) {
-                            ShizukuStatus.READY -> "Shizuku מחובר ומאושר"
-                            ShizukuStatus.PERMISSION_REQUIRED -> "Shizuku פועל — ממתין לאישור"
-                            ShizukuStatus.NOT_RUNNING -> "Shizuku עדיין לא פועל"
+                            ShizukuStatus.READY -> strings.onboardingShizukuReady
+                            ShizukuStatus.PERMISSION_REQUIRED -> strings.onboardingShizukuNeedsPerm
+                            ShizukuStatus.NOT_RUNNING -> strings.onboardingShizukuNotRunning
                         },
                         ok = shizukuOk
                     ) {
@@ -203,12 +201,12 @@ fun OnboardingWizardDialog(
                             ShizukuStatus.READY -> {}
                             ShizukuStatus.PERMISSION_REQUIRED -> {
                                 Button(onClick = { ShizukuHelper.requestPermission() }) {
-                                    Text("אשר Shizuku")
+                                    Text(strings.onboardingApproveShizuku)
                                 }
                             }
                             ShizukuStatus.NOT_RUNNING -> {
                                 OutlinedButton(onClick = { openShizukuAppOrSite(context) }) {
-                                    Text("פתח Shizuku")
+                                    Text(strings.onboardingOpenShizuku)
                                 }
                             }
                         }
@@ -218,25 +216,20 @@ fun OnboardingWizardDialog(
         },
         confirmButton = {
             Button(onClick = onComplete) {
-                Text(if (completedSteps == 3) "סיימתי, כנס לאפליקציה" else "שמור והיכנס")
+                Text(if (completedSteps == 3) strings.onboardingDoneAll else strings.onboardingSaveAndEnter)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismissSessionOnly) {
-                Text("הזכר לי בפעם הבאה")
+                Text(strings.onboardingRemindLater)
             }
         }
     )
 }
 
 @Composable
-private fun rememberCheck(key: Int, check: () -> Boolean): Boolean =
-    androidx.compose.runtime.remember(key) { check() }
-
-@Composable
 private fun StepCard(
-    stepNumber: Int,
-    title: String,
+    stepTitle: String,
     done: Boolean,
     content: @Composable () -> Unit
 ) {
@@ -265,7 +258,7 @@ private fun StepCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "שלב $stepNumber: $title",
+                    text = stepTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )

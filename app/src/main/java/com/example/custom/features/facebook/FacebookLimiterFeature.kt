@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.custom.core.accessibility.AccessibilityFeatureDelegate
 import com.example.custom.core.accessibility.HubAccessibilityService
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
+import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeatureCategory
 import com.example.custom.core.plugin.FeatureMetadata
 import com.example.custom.core.plugin.FeaturePlugin
@@ -42,11 +45,15 @@ object FacebookLimiterFeature : FeaturePlugin {
 
     override val metadata = FeatureMetadata(
         id = FEATURE_ID,
-        title = "הגבלת פייסבוק יומית",
-        subtitle = "מגביל כניסה לפייסבוק ל-10 דקות ביום דרך האפליקציה, כל דפדפן, Custom Tabs ו-WebView (כולל Messenger)",
+        title = AppStrings.Hebrew.fbTitle,
+        subtitle = AppStrings.Hebrew.fbSubtitle,
         category = FeatureCategory.WELLBEING,
         icon = Icons.Rounded.Shield
     )
+
+    override fun localizedTitle(strings: AppStrings): String = strings.fbTitle
+
+    override fun localizedSubtitle(strings: AppStrings): String = strings.fbSubtitle
 
     override fun isEnabled(context: Context): Boolean =
         FacebookUsageRepository.load(context).enabled
@@ -67,23 +74,24 @@ object FacebookLimiterFeature : FeaturePlugin {
         FacebookUsageRepository.load(context)
         return combine(
             FacebookUsageRepository.state,
-            HubAccessibilityService.isRunning
-        ) { snapshot, serviceRunning ->
-            val requirements = buildRequirements(context, serviceRunning)
+            HubAccessibilityService.isRunning,
+            LanguageRepository.language
+        ) { snapshot, serviceRunning, lang ->
+            val strings = AppStrings.forLanguage(lang)
+            val requirements = buildRequirements(context, serviceRunning, strings)
             val remaining = FacebookUsageRepository.formatDuration(snapshot.remainingSeconds)
             val used = FacebookUsageRepository.formatDuration(snapshot.usedSecondsToday)
             val statusBadge = when {
-                !snapshot.enabled -> "כבוי"
-                !PermissionHelper.isAccessibilityServiceEnabled(context) -> "דורש שירות נגישות"
-                snapshot.isLimitReached -> "נחסם להיום"
-                snapshot.currentlyOnFacebook -> "פעיל כעת"
-                else -> "מוגן ($remaining נותרו)"
+                !snapshot.enabled -> strings.fbStatusOff
+                !PermissionHelper.isAccessibilityServiceEnabled(context) -> strings.fbStatusNeedsAcc
+                snapshot.isLimitReached -> strings.fbStatusBlocked
+                snapshot.currentlyOnFacebook -> strings.fbStatusActiveNow
+                else -> strings.fbStatusProtected(remaining)
             }
             val summary = if (snapshot.isLimitReached) {
-                "נוצלו $used מתוך ${snapshot.dailyLimitMinutes}:00 דקות — פייסבוק חסום עד חצות"
+                strings.fbSummaryBlocked(used, snapshot.dailyLimitMinutes)
             } else {
-                "שימוש היום: $used / ${snapshot.dailyLimitMinutes}:00 דקות" +
-                    if (snapshot.lastDetectedSource.isNotBlank()) " • זוהה לאחרונה: ${snapshot.lastDetectedSource}" else ""
+                strings.fbSummaryUsed(used, snapshot.dailyLimitMinutes, snapshot.lastDetectedSource)
             }
             FeatureUiState(
                 isEnabled = snapshot.enabled,
@@ -95,26 +103,30 @@ object FacebookLimiterFeature : FeaturePlugin {
         }
     }
 
-    private fun buildRequirements(context: Context, serviceRunning: Boolean): List<RequirementCheck> {
+    private fun buildRequirements(
+        context: Context,
+        serviceRunning: Boolean,
+        strings: AppStrings
+    ): List<RequirementCheck> {
         val accessibilityOk = serviceRunning || PermissionHelper.isAccessibilityServiceEnabled(context)
         val overlayOk = PermissionHelper.canDrawOverlays(context)
         return listOf(
             RequirementCheck(
                 id = "accessibility",
-                title = "שירות נגישות (Accessibility)",
-                description = "נדרש כדי לזהות פייסבוק באפליקציה, בכל דפדפן, ב-Custom Tabs וב-WebView של Messenger ואפליקציות אחרות.",
+                title = strings.fbReqAccTitle,
+                description = strings.fbReqAccDesc,
                 isSatisfied = accessibilityOk,
                 isRequired = true,
-                actionLabel = "פתח נגישות",
+                actionLabel = strings.fbReqAccBtn,
                 onFixClick = { PermissionHelper.openAccessibilitySettings(it) }
             ),
             RequirementCheck(
                 id = "overlay",
-                title = "הרשאת תצוגה מעל אפליקציות",
-                description = "מאפשר להציג מסך חסימה מיידי מעל כל אפליקציה או דפדפן כשהזמן נגמר.",
+                title = strings.fbReqOverlayTitle,
+                description = strings.fbReqOverlayDesc,
                 isSatisfied = overlayOk,
                 isRequired = false,
-                actionLabel = "אשר תצוגה מעל",
+                actionLabel = strings.fbReqOverlayBtn,
                 onFixClick = { PermissionHelper.openOverlaySettings(it) }
             )
         )
@@ -123,6 +135,7 @@ object FacebookLimiterFeature : FeaturePlugin {
     @Composable
     override fun SettingsContent(context: Context) {
         val snapshot by FacebookUsageRepository.state.collectAsState()
+        val strings = LocalAppStrings.current
         val progress = (snapshot.usedSecondsToday.toFloat() / snapshot.dailyLimitSeconds.coerceAtLeast(1))
             .coerceIn(0f, 1f)
 
@@ -133,7 +146,10 @@ object FacebookLimiterFeature : FeaturePlugin {
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "שימוש היום: ${FacebookUsageRepository.formatDuration(snapshot.usedSecondsToday)} מתוך ${snapshot.dailyLimitMinutes}:00 דקות",
+                        text = strings.fbUsedTodayCard(
+                            FacebookUsageRepository.formatDuration(snapshot.usedSecondsToday),
+                            snapshot.dailyLimitMinutes
+                        ),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -143,14 +159,14 @@ object FacebookLimiterFeature : FeaturePlugin {
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "נותרו ${FacebookUsageRepository.formatDuration(snapshot.remainingSeconds)} להיום • מתאפס אוטומטית בחצות",
+                        text = strings.fbRemainingHint(FacebookUsageRepository.formatDuration(snapshot.remainingSeconds)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (snapshot.lastDetectedSource.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "מקור זיהוי אחרון: ${snapshot.lastDetectedSource}",
+                            text = strings.fbLastDetectedPrefix(snapshot.lastDetectedSource),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -161,7 +177,7 @@ object FacebookLimiterFeature : FeaturePlugin {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "מגבלה יומית: ${snapshot.dailyLimitMinutes} דקות",
+                        text = strings.fbDailyLimitSlider(snapshot.dailyLimitMinutes),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Slider(
@@ -179,11 +195,11 @@ object FacebookLimiterFeature : FeaturePlugin {
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "ספור וחֲסום גם את אפליקציית Messenger עצמה",
+                                text = strings.fbIncludeMessengerTitle,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
-                                text = "כשהמתג כבוי: צ'אטים ב-Messenger מותרים, אבל כל קישור לפייסבוק שנפתח בדפדפן הפנימי של Messenger עדיין נספר ונחסם.",
+                                text = strings.fbIncludeMessengerDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -200,12 +216,9 @@ object FacebookLimiterFeature : FeaturePlugin {
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ערוצי הגנה פעילים", style = MaterialTheme.typography.titleSmall)
+                    Text(strings.fbChannelsTitle, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "• אפליקציות Facebook, Facebook Lite, Business Suite, Workplace\n" +
-                            "• כל הדפדפנים (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo ועוד) כולל גלישה בסתר\n" +
-                            "• דפדפנים פנימיים (Chrome Custom Tabs ו-WebView) בתוך Messenger, WhatsApp, Telegram, Instagram, Gmail ואפליקציות אחרות\n" +
-                            "• אפליקציות WebAPK / PWA שהותקנו למסך הבית וחלונות מפוצלים (Split-Screen)",
+                        text = strings.fbChannelsBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -216,7 +229,7 @@ object FacebookLimiterFeature : FeaturePlugin {
                 onClick = { FacebookUsageRepository.resetTodayForTestingOrManualClear(context) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("איפוס מונה היום (לבדיקה)")
+                Text(strings.fbResetTodayBtn)
             }
         }
     }

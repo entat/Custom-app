@@ -30,7 +30,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,10 +43,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,11 +66,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.custom.core.i18n.AppLanguage
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
+import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeaturePlugin
 import com.example.custom.core.plugin.FeatureRegistry
 import com.example.custom.core.plugin.FeatureUiState
@@ -81,11 +89,19 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LanguageRepository.load(this)
         enableEdgeToEdge()
         setContent {
             CustomHubTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    CustomHubApp()
+                val currentLang by LanguageRepository.language.collectAsState()
+                val strings = remember(currentLang) { AppStrings.forLanguage(currentLang) }
+                val layoutDir = remember(currentLang) { LanguageRepository.layoutDirection(currentLang) }
+
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides layoutDir,
+                    LocalAppStrings provides strings
+                ) {
+                    CustomHubApp(currentLanguage = currentLang)
                 }
             }
         }
@@ -94,8 +110,9 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomHubApp() {
+fun CustomHubApp(currentLanguage: AppLanguage) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
@@ -104,6 +121,7 @@ fun CustomHubApp() {
     var showOnboarding by rememberSaveable {
         mutableStateOf(!OnboardingPrefs.isCompleted(context))
     }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -175,12 +193,26 @@ fun CustomHubApp() {
         )
     }
 
+    if (showSettings) {
+        AppSettingsDialog(
+            currentLanguage = currentLanguage,
+            onSelectLanguage = { lang ->
+                LanguageRepository.setLanguage(context, lang)
+            },
+            onOpenSetupGuide = {
+                showSettings = false
+                showOnboarding = true
+            },
+            onDismiss = { showSettings = false }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = selectedPlugin?.metadata?.title ?: "Custom Hub",
+                        text = selectedPlugin?.localizedTitle(strings) ?: strings.appName,
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -189,7 +221,7 @@ fun CustomHubApp() {
                         IconButton(onClick = { selectedFeatureId = null }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "חזור"
+                                contentDescription = strings.back
                             )
                         }
                     } else {
@@ -205,7 +237,13 @@ fun CustomHubApp() {
                     IconButton(onClick = { showOnboarding = true }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = "מדריך הגדרה"
+                            contentDescription = strings.setupGuide
+                        )
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = strings.settingsTitle
                         )
                     }
                 }
@@ -230,6 +268,66 @@ fun CustomHubApp() {
 }
 
 @Composable
+private fun AppSettingsDialog(
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onOpenSetupGuide: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val options = listOf(
+        AppLanguage.HEBREW to strings.languageHebrew,
+        AppLanguage.ENGLISH to strings.languageEnglish,
+        AppLanguage.SYSTEM to strings.languageSystem
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+        title = {
+            Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.languageSectionTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                options.forEach { (lang, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectLanguage(lang) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = currentLanguage == lang,
+                            onClick = { onSelectLanguage(lang) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onOpenSetupGuide,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(strings.setupGuide)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.close)
+            }
+        }
+    )
+}
+
+@Composable
 private fun DashboardScreen(
     modifier: Modifier = Modifier,
     resumeTrigger: Int,
@@ -238,6 +336,7 @@ private fun DashboardScreen(
     onFeatureClick: (FeaturePlugin) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val needsRuntimePerms = remember(resumeTrigger) {
         !PermissionHelper.hasLocationPermission(context) ||
             !PermissionHelper.hasNotificationPermission(context)
@@ -265,23 +364,23 @@ private fun DashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "הרשאות מומלצות להפעלה מלאה",
+                            text = strings.recommendedPermsTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "כדי לחשב שקיעה וצאת הכוכבים לפי מיקומך ולהתריע על מצב שבת והשעון המעורר, אשר מיקום והתראות.",
+                            text = strings.recommendedPermsBody,
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (needsRuntimePerms) {
                                 Button(onClick = onRequestRuntimePermissions) {
-                                    Text("אשר מיקום והתראות")
+                                    Text(strings.grantLocAndNotif)
                                 }
                             }
                             if (needsBackgroundLoc) {
                                 OutlinedButton(onClick = onRequestBackgroundLocation) {
-                                    Text("מיקום ברקע")
+                                    Text(strings.backgroundLocBtn)
                                 }
                             }
                         }
@@ -305,13 +404,13 @@ private fun DashboardScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "ארכיטקטורה מודולרית להוספת פיצ׳רים",
+                        text = strings.modularHintTitle,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "כל פיצ׳ר ממומש כמודול עצמאי (FeaturePlugin) ונרשם ב-FeatureRegistry — כך שאפשר להוסיף פיצ׳רים חדשים בכל עת בלי לגעת בפיצ׳רים קיימים.",
+                        text = strings.modularHintBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -327,6 +426,7 @@ private fun FeatureSummaryCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val initial = remember(plugin.metadata.id) {
         FeatureUiState(
             isEnabled = plugin.isEnabled(context),
@@ -359,12 +459,12 @@ private fun FeatureSummaryCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = plugin.metadata.title,
+                        text = plugin.localizedTitle(strings),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = plugin.metadata.category.hebrewTitle,
+                        text = strings.categoryTitle(plugin.metadata.category),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -376,7 +476,7 @@ private fun FeatureSummaryCard(
             }
 
             Text(
-                text = plugin.metadata.subtitle,
+                text = plugin.localizedSubtitle(strings),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -387,7 +487,7 @@ private fun FeatureSummaryCard(
             ) {
                 AssistChip(
                     onClick = onClick,
-                    label = { Text(uiState.statusBadge.ifBlank { "פעיל" }) }
+                    label = { Text(uiState.statusBadge.ifBlank { strings.activeDefaultBadge }) }
                 )
                 if (uiState.missingRequiredCount > 0) {
                     AssistChip(
@@ -399,7 +499,7 @@ private fun FeatureSummaryCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         },
-                        label = { Text("חסרות ${uiState.missingRequiredCount} הרשאות") }
+                        label = { Text(strings.missingRequirements(uiState.missingRequiredCount)) }
                     )
                 }
             }
@@ -420,6 +520,7 @@ private fun FeatureDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val initial = remember(plugin.metadata.id) {
         FeatureUiState(
             isEnabled = plugin.isEnabled(context),
@@ -447,7 +548,7 @@ private fun FeatureDetailScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = if (uiState.isEnabled) "הפיצ׳ר מופעל" else "הפיצ׳ר כבוי",
+                        text = if (uiState.isEnabled) strings.featureEnabledLabel else strings.featureDisabledLabel,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -471,7 +572,7 @@ private fun FeatureDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "הרשאות ודרישות מערכת",
+                        text = strings.systemRequirementsTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )

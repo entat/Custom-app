@@ -24,23 +24,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.ui.theme.CustomHubTheme
 
-/**
- * Fallback blocking screen when overlay permission is not granted or when dismissing a native app.
- */
 class FacebookBlockedActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val source = intent.getStringExtra(EXTRA_SOURCE).orEmpty().ifBlank { "פייסבוק" }
+        val strings = AppStrings.forContext(this)
+        val layoutDir = LanguageRepository.layoutDirection(LanguageRepository.load(this))
+        val source = intent.getStringExtra(EXTRA_SOURCE).orEmpty().ifBlank { "Facebook" }
         val limitMinutes = intent.getIntExtra(EXTRA_LIMIT_MINUTES, 10)
 
         setContent {
             CustomHubTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -60,20 +60,20 @@ class FacebookBlockedActivity : ComponentActivity() {
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Text(
-                                text = "נגמר הזמן היומי לפייסבוק",
+                                text = strings.fbBlockedOverlayTitle,
                                 style = MaterialTheme.typography.headlineSmall,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "ניצלת את $limitMinutes הדקות היומיות שלך.\nהגישה דרך $source חסומה עד מחר בבוקר (חצות).",
+                                text = strings.fbBlockedOverlayBody(limitMinutes, source),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(28.dp))
                             Button(onClick = { goHome() }) {
-                                Text("חזרה למסך הבית")
+                                Text(strings.fbReturnHomeBtn)
                             }
                         }
                     }

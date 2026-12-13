@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.custom.core.accessibility.AccessibilityFeatureDelegate
+import com.example.custom.core.i18n.AppStrings
 import kotlinx.coroutines.flow.Flow
 
 enum class FeatureCategory(val hebrewTitle: String) {
@@ -50,6 +51,10 @@ data class FeatureUiState(
  */
 interface FeaturePlugin {
     val metadata: FeatureMetadata
+
+    fun localizedTitle(strings: AppStrings): String = metadata.title
+
+    fun localizedSubtitle(strings: AppStrings): String = metadata.subtitle
 
     fun isEnabled(context: Context): Boolean
 

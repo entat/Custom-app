@@ -14,22 +14,19 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
 
-/**
- * Applies and restores Shabbat power-saving settings across Shizuku, WRITE_SECURE_SETTINGS,
- * and standard Android APIs, saving each setting's pre-Shabbat state before modifying it.
- */
 object ShabbatDeviceController {
 
     suspend fun enterShabbatMode(context: Context): String {
         val cfg = ShabbatRepository.load(context)
+        val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
         val hasSecure = PermissionHelper.hasWriteSecureSettings(context)
 
-        // 1. Capture pre-Shabbat states before altering anything
         val prevWifi = readWifiEnabled(context)
         val prevBt = readBluetoothEnabled(context)
         val prevLoc = readLocationEnabled(context)
@@ -40,49 +37,48 @@ object ShabbatDeviceController {
         val applied = mutableListOf<String>()
         val skipped = mutableListOf<String>()
 
-        // 2. Apply Shabbat battery-saving state
         if (cfg.toggleLocation) {
             if (setLocationEnabled(context, enabled = false, useShizuku, hasSecure)) {
-                applied.add("מיקום כובה")
+                applied.add(strings.shabbatCtrlLocOff)
             } else {
-                skipped.add("מיקום")
+                skipped.add(strings.shabbatCtrlLocLabel)
             }
         }
 
         if (cfg.toggleBatterySaver) {
             if (setBatterySaverEnabled(context, enabled = true, useShizuku, hasSecure)) {
-                applied.add("חיסכון בסוללה הופעל")
+                applied.add(strings.shabbatCtrlBsOn)
             } else {
-                skipped.add("חיסכון בסוללה")
+                skipped.add(strings.shabbatCtrlBsLabel)
             }
         }
 
         if (cfg.toggleWifi) {
             if (setWifiEnabled(context, enabled = false, useShizuku)) {
-                applied.add("Wi-Fi כובה")
+                applied.add(strings.shabbatCtrlWifiOff)
             } else {
-                skipped.add("Wi-Fi")
+                skipped.add(strings.shabbatCtrlWifiLabel)
             }
         }
 
         if (cfg.toggleBluetooth) {
             if (setBluetoothEnabled(context, enabled = false, useShizuku)) {
-                applied.add("Bluetooth כובה")
+                applied.add(strings.shabbatCtrlBtOff)
             } else {
-                skipped.add("Bluetooth")
+                skipped.add(strings.shabbatCtrlBtLabel)
             }
         }
 
         if (cfg.toggleAutoSync) {
             val ok = runCatching { ContentResolver.setMasterSyncAutomatically(false) }.isSuccess
-            if (ok) applied.add("סנכרון אוטומטי כובה") else skipped.add("סנכרון")
+            if (ok) applied.add(strings.shabbatCtrlSyncOff) else skipped.add(strings.shabbatCtrlSyncLabel)
         }
 
         if (cfg.toggleDoNotDisturb) {
             if (setInterruptionFilter(context, NotificationManager.INTERRUPTION_FILTER_PRIORITY)) {
-                applied.add("מצב נא לא להפריע הופעל")
+                applied.add(strings.shabbatCtrlDndOn)
             } else {
-                skipped.add("נא לא להפריע")
+                skipped.add(strings.shabbatCtrlDndLabel)
             }
         }
 
@@ -92,12 +88,12 @@ object ShabbatDeviceController {
         }
 
         val summary = buildString {
-            if (applied.isNotEmpty()) append("הופעל: ${applied.joinToString(", ")}")
+            if (applied.isNotEmpty()) append(strings.shabbatCtrlAppliedPrefix(applied.joinToString(", ")))
             if (skipped.isNotEmpty()) {
                 if (isNotEmpty()) append(" • ")
-                append("דורש Shizuku/ADB: ${skipped.joinToString(", ")}")
+                append(strings.shabbatCtrlSkippedPrefix(skipped.joinToString(", ")))
             }
-        }.ifBlank { "מצב שבת הופעל" }
+        }.ifBlank { strings.shabbatCtrlEnabledFallback }
 
         ShabbatRepository.update(context) { current ->
             current.copy(
@@ -116,6 +112,7 @@ object ShabbatDeviceController {
 
     suspend fun exitShabbatMode(context: Context): String {
         val cfg = ShabbatRepository.load(context)
+        val strings = AppStrings.forContext(context)
         val useShizuku = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
         val hasSecure = PermissionHelper.hasWriteSecureSettings(context)
 
@@ -123,25 +120,25 @@ object ShabbatDeviceController {
 
         if (cfg.toggleBatterySaver && cfg.prevBatterySaverEnabled != null) {
             if (setBatterySaverEnabled(context, cfg.prevBatterySaverEnabled, useShizuku, hasSecure)) {
-                restored.add("חיסכון בסוללה")
+                restored.add(strings.shabbatCtrlBsLabel)
             }
         }
 
         if (cfg.toggleLocation && cfg.prevLocationEnabled != null) {
             if (setLocationEnabled(context, cfg.prevLocationEnabled, useShizuku, hasSecure)) {
-                restored.add("מיקום")
+                restored.add(strings.shabbatCtrlLocLabel)
             }
         }
 
         if (cfg.toggleWifi && cfg.prevWifiEnabled != null) {
             if (setWifiEnabled(context, cfg.prevWifiEnabled, useShizuku)) {
-                restored.add("Wi-Fi")
+                restored.add(strings.shabbatCtrlWifiLabel)
             }
         }
 
         if (cfg.toggleBluetooth && cfg.prevBluetoothEnabled != null) {
             if (setBluetoothEnabled(context, cfg.prevBluetoothEnabled, useShizuku)) {
-                restored.add("Bluetooth")
+                restored.add(strings.shabbatCtrlBtLabel)
             }
         }
 
@@ -149,12 +146,12 @@ object ShabbatDeviceController {
             val ok = runCatching {
                 ContentResolver.setMasterSyncAutomatically(cfg.prevAutoSyncEnabled)
             }.isSuccess
-            if (ok) restored.add("סנכרון")
+            if (ok) restored.add(strings.shabbatCtrlSyncLabel)
         }
 
         if (cfg.toggleDoNotDisturb && cfg.prevZenMode != null) {
             if (setInterruptionFilter(context, cfg.prevZenMode)) {
-                restored.add("נא לא להפריע")
+                restored.add(strings.shabbatCtrlDndLabel)
             }
         }
 
@@ -163,9 +160,9 @@ object ShabbatDeviceController {
         }
 
         val summary = if (restored.isNotEmpty()) {
-            "שוחזר במוצאי שבת: ${restored.joinToString(", ")}"
+            strings.shabbatCtrlRestoredPrefix(restored.joinToString(", "))
         } else {
-            "מצב שבת כובה"
+            strings.shabbatCtrlDisabledFallback
         }
 
         ShabbatRepository.update(context) { current ->

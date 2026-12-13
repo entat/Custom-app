@@ -1,30 +1,49 @@
 # Custom Hub
 
-אפליקציית אנדרואיד מודולרית להוספה קלה של פיצ׳רים ואוטומציות מותאמות אישית.
+A modular Android utility and digital-wellbeing app built with Jetpack Compose and Material 3. Designed around a clean plugin architecture so new automation and control features can be added quickly without touching existing modules.
 
-## ארכיטקטורה מודולרית (`FeaturePlugin`)
-כל פיצ׳ר ממומש כמודול עצמאי המיישם את `FeaturePlugin` ונרשם ברשימה אחת ב-`FeatureRegistry`:
-- `core/plugin/FeaturePlugin.kt` – ממשק הפיצ׳ר (סטטוס, הרשאות, הגדרות Compose, מחזור חיים, ו-Accessibility delegate).
-- `core/plugin/FeatureRegistry.kt` – רישום מרכזי של כל הפיצ׳רים.
-- `core/accessibility/HubAccessibilityService.kt` – שירות נגישות יחיד שמנתב אירועים לכל הפיצ׳רים הפעילים.
+## Modular Plugin Architecture (`FeaturePlugin`)
 
-כדי להוסיף פיצ׳ר חדש: יוצרים חבילה חדשה תחת `features/<name>/`, מממשים `FeaturePlugin`, ומוסיפים ל-`FeatureRegistry.plugins`.
+Every feature is self-contained under `app/src/main/java/com/example/custom/features/<name>/` and implements [`FeaturePlugin`](app/src/main/java/com/example/custom/core/plugin/FeaturePlugin.kt):
 
-## פיצ׳רים כלולים
+- **`core/plugin/FeaturePlugin.kt`** — Defines each feature's metadata, enable/disable persistence, live UI state flow, required permissions/system checks, lifecycle hooks (`onAppStart`, `onSystemReschedule`), optional accessibility delegate, and Compose settings screen.
+- **`core/plugin/FeatureRegistry.kt`** — Single registry listing all active plugins (`FacebookLimiterFeature`, `NightSleepModeFeature`, `ShabbatModeFeature`). Adding a new feature only requires implementing `FeaturePlugin` and registering it here.
+- **`core/accessibility/HubAccessibilityService.kt`** — Shared `AccessibilityService` dispatcher that delegates window events and 1-second active-screen ticks to all enabled feature delegates.
 
-1. **הגבלת פייסבוק ל-10 דקות ביום (`FacebookLimiterFeature`)**
-   - מזהה פייסבוק בכל ערוצי הגישה: אפליקציית Facebook / Lite / Business Suite, כל הדפדפנים (כולל גלישה בסתר), דפדפנים פנימיים (Chrome Custom Tabs ו-WebView בתוך Messenger, WhatsApp, Telegram ואפליקציות אחרות), קיצורי דרך מסוג PWA/WebAPK וחלונות מפוצלים.
-   - מתאפס אוטומטית בחצות וחוסם גישה עם תום המכסה היומית.
+## Included Features
 
-2. **מצב שינה וכיבוי לילה (`NightSleepModeFeature`, ברירת מחדל 00:30–07:00)**
-   - סורק ומסווג אוטומטית על המכשיר את כל האפליקציות המותקנות ל"נחוצות" (טלפון, SMS, שעון, מצלמה, מפות, מערכת) מול "מסיחות דעת" (רשתות חברתיות כולל פייסבוק ללא קשר למכסה היומית, וידאו, משחקים, דפדפנים).
-   - חוסם כל אפליקציה לא-חיונית בין 00:30 ל-07:00 (ועם Shizuku יכול גם לסגור בכוח אפליקציות פתוחות ב-00:30 ולהפעיל מסך שחור-לבן).
-   - מאפשר התאמה אישית של כל אפליקציה ברשימה.
+### 1. Daily Facebook Limiter (`FacebookLimiterFeature`)
+Limits total Facebook usage to **10 minutes per day** (configurable) across every entry point on Android:
+- **Native Meta apps**: Facebook (`com.facebook.katana`), Facebook Lite (`com.facebook.lite`), Business Suite, Ads Manager, Workplace, and Gaming.
+- **All web browsers (including Incognito/Private mode)**: Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo, Vivaldi, Kiwi, and others via URL bar host inspection (ignoring unrelated search queries such as `google.com/search?q=facebook`).
+- **In-app browsers (Chrome Custom Tabs & `WebView`)**: Detects Facebook pages opened inside Messenger, WhatsApp, Telegram, Instagram, Gmail, and other apps—plus an optional toggle to count/limit the Messenger app itself.
+- **Installed PWAs / WebAPKs & Split-Screen**: Inspects all visible interactive windows simultaneously.
+- Automatically resets at midnight and blocks access with an overlay / blocking screen once the daily quota is reached.
 
-3. **מצב שבת אוטומטי לפי מיקום (`ShabbatModeFeature`)**
-   - מחשב אסטרונומית (NOAA) ללא רשת את השקיעה וצאת הכוכבים לפי מיקומך הנוכחי.
-   - בשקיעה: שומר מצב קיים ומכבה/מפעיל מיקום, חיסכון בסוללה, Wi-Fi, Bluetooth וסנכרון אוטומטי (באמצעות Shizuku / `WRITE_SECURE_SETTINGS` / APIs מובנים). בצאת הכוכבים משחזר את ההגדרות.
-   - שעון מעורר אוטומטי לשבת ב-09:00: מצלצל לדקה אחת ונכבה לבד ללא צורך במגע, ממתין 5 דקות ומצלצל שוב ב-09:06 לדקה אחת.
+### 2. Night Sleep Mode (`NightSleepModeFeature`, default `00:30`–`07:00`)
+Automatically locks down distracting apps overnight so only essential tools remain usable:
+- **Immediate overnight blocking**: Blocks all non-essential apps between `00:30` and `07:00` (configurable), including Facebook regardless of any remaining daily quota.
+- **Smart on-device app classifier (`NightAppClassifier`)**: Scans installed apps using Android `ApplicationInfo.category`, system intent roles (Dialer, SMS, Browser, Launcher, IME), and package/name heuristics to automatically separate **Essential** apps (Phone, SMS, Clock, Camera, Maps, Banking, Health, System/Keyboard) from **Distracting** apps (Social, Video, Games, Browsers, News, Shopping, Chat).
+- **Per-app customization**: Search, filter, and override any installed app as allowed or blocked at night.
+- **Optional Shizuku power actions**: Force-stops open distracting apps at `00:30` and toggles bedtime grayscale / Do Not Disturb.
 
-4. **הדרכת הפעלה ראשונה (`OnboardingWizardDialog`)**
-   - חלון קופץ בהפעלה הראשונה (וזמין תמיד מהסרגל העליון) המדריך ומקשר ישירות להרשאות מיקום/רקע/התראות/תזמון מדויק, נגישות + תצוגה מעל אפליקציות, וחיבור Shizuku.
+### 3. Location-Based Shabbat Mode (`ShabbatModeFeature`)
+Automatically turns battery-saving mode on at Friday sunset (*Shkia*) and restores previous device settings at Saturday nightfall (*Tzeit Hakochavim*) based on your current location:
+- **Offline astronomical calculation (`SolarZmanimCalculator`)**: Computes NOAA solar sunset and *Tzeit Hakochavim* (configurable `7.083°`, `8.5°`, or `16.1°`) locally with no external network API required.
+- **Automatic location updates**: Refreshes location periodically via WorkManager and 45 minutes before Friday sunset so travel updates your Shabbat times automatically.
+- **Power-saving & restoration (`ShabbatDeviceController`)**: Captures pre-Shabbat states and disables/enables Location, Battery Saver, Wi-Fi, Bluetooth, Auto-Sync, and optional Do Not Disturb, then restores every setting on Saturday night.
+  > **Note for Android 13+**: Android restricts normal apps from toggling system Wi-Fi, Bluetooth, Location, and Battery Saver. Connect **Shizuku** (startable wirelessly on-device via Wireless Debugging) or grant `WRITE_SECURE_SETTINGS` for full automation.
+- **Automatic Saturday 09:00 Alarm (`ShabbatAlarmService`)**: Scheduled via `AlarmManager.setAlarmClock` on the `USAGE_ALARM` stream, rings for **1 minute** and stops automatically without touch, waits **5 minutes**, and rings again at **09:06** for 1 minute before stopping automatically.
+
+### 4. Onboarding Wizard & Bilingual Support (English / Hebrew)
+- **First-launch guided popup (`OnboardingWizardDialog`)**: Walks through permissions (Location, Background Location, Notifications, Exact Alarms), Accessibility + Display Over Other Apps, and Shizuku setup with live status indicators and 1-tap actions.
+- **Language switcher**: Switch between **Hebrew (RTL)** and **English (LTR)** directly from the app's Settings dialog.
+
+## Building & Testing
+
+```bash
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+- **Target / Compile SDK**: 37 (`minSdk` 24)
+- **Tech Stack**: Kotlin, Jetpack Compose (Material 3), Coroutines/Flow, WorkManager, Shizuku API, Google Play Services Location.

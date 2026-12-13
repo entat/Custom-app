@@ -25,6 +25,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
+import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeatureCategory
 import com.example.custom.core.plugin.FeatureMetadata
 import com.example.custom.core.plugin.FeaturePlugin
@@ -46,11 +49,15 @@ object ShabbatModeFeature : FeaturePlugin {
 
     override val metadata = FeatureMetadata(
         id = FEATURE_ID,
-        title = "מצב שבת אוטומטי",
-        subtitle = "מופעל בשקיעה ונכבה בצאת הכוכבים לפי מיקומך: חוסך סוללה (מיקום, Wi-Fi, בלוטות׳, חיסכון) + שעון מעורר 09:00",
+        title = AppStrings.Hebrew.shabbatTitle,
+        subtitle = AppStrings.Hebrew.shabbatSubtitle,
         category = FeatureCategory.AUTOMATION,
         icon = Icons.Rounded.NightsStay
     )
+
+    override fun localizedTitle(strings: AppStrings): String = strings.shabbatTitle
+
+    override fun localizedSubtitle(strings: AppStrings): String = strings.shabbatSubtitle
 
     override fun isEnabled(context: Context): Boolean =
         ShabbatRepository.load(context).enabled
@@ -73,8 +80,11 @@ object ShabbatModeFeature : FeaturePlugin {
         ShabbatRepository.load(context)
         return combine(
             ShabbatRepository.state,
-            ShizukuHelper.status
-        ) { cfg, shizukuStatus ->
+            ShizukuHelper.status,
+            LanguageRepository.language
+        ) { cfg, shizukuStatus, lang ->
+            val strings = AppStrings.forLanguage(lang)
+            val locale = LanguageRepository.effectiveLocale(lang)
             val window = if (cfg.latitude != null && cfg.longitude != null) {
                 SolarZmanimCalculator.getCurrentOrNextShabbatWindow(
                     nowMillis = System.currentTimeMillis(),
@@ -92,17 +102,21 @@ object ShabbatModeFeature : FeaturePlugin {
             }
 
             val badge = when {
-                !cfg.enabled -> "כבוי"
-                cfg.isShabbatModeActive -> "פעיל כעת (שבת)"
-                window == null -> "ממתין למיקום"
-                else -> "מתוזמן לשבת"
+                !cfg.enabled -> strings.shabbatStatusOff
+                cfg.isShabbatModeActive -> strings.shabbatStatusActive
+                window == null -> strings.shabbatStatusWaitingLoc
+                else -> strings.shabbatStatusScheduled
             }
 
             val summary = if (window != null) {
-                val place = cfg.locationLabel.ifBlank { "מיקום שמור" }
-                "מיקום: $place • שקיעה: ${formatDateTime(window.entryTimeMillis)} • צאת הכוכבים: ${formatDateTime(window.exitTimeMillis)}"
+                val place = cfg.locationLabel.ifBlank { strings.shabbatSavedLocationFallback }
+                strings.shabbatSummaryTimes(
+                    place,
+                    formatDateTime(window.entryTimeMillis, locale),
+                    formatDateTime(window.exitTimeMillis, locale)
+                )
             } else {
-                "אשר גישה למיקום ורענן כדי לחשב שקיעה וצאת הכוכבים באזורך"
+                strings.shabbatSummaryNeedLoc
             }
 
             FeatureUiState(
@@ -110,14 +124,15 @@ object ShabbatModeFeature : FeaturePlugin {
                 isActiveNow = cfg.isShabbatModeActive,
                 statusBadge = badge,
                 summaryText = summary,
-                requirements = buildRequirements(context, shizukuStatus)
+                requirements = buildRequirements(context, shizukuStatus, strings)
             )
         }
     }
 
     private fun buildRequirements(
         context: Context,
-        shizukuStatus: ShizukuStatus
+        shizukuStatus: ShizukuStatus,
+        strings: AppStrings
     ): List<RequirementCheck> {
         val hasLoc = PermissionHelper.hasLocationPermission(context)
         val exactAlarm = PermissionHelper.canScheduleExactAlarms(context)
@@ -127,33 +142,33 @@ object ShabbatModeFeature : FeaturePlugin {
         return listOf(
             RequirementCheck(
                 id = "shabbat_location",
-                title = "הרשאת מיקום",
-                description = "דרושה כדי לחשב את השקיעה וצאת הכוכבים במיקומך הנוכחי.",
+                title = strings.shabbatReqLocTitle,
+                description = strings.shabbatReqLocDesc,
                 isSatisfied = hasLoc,
                 isRequired = true,
-                actionLabel = "פתח הגדרות",
+                actionLabel = strings.shabbatReqLocBtn,
                 onFixClick = { PermissionHelper.openAppDetailsSettings(it) }
             ),
             RequirementCheck(
                 id = "shabbat_exact_alarm",
-                title = "הרשאת תזמון מדויק (Exact Alarm)",
-                description = "מאפשרת הפעלה מדויקת בשקיעה, כיבוי בצאת הכוכבים ושעון מעורר ב-09:00.",
+                title = strings.shabbatReqExactTitle,
+                description = strings.shabbatReqExactDesc,
                 isSatisfied = exactAlarm,
                 isRequired = true,
-                actionLabel = "אשר תזמון",
+                actionLabel = strings.shabbatReqExactBtn,
                 onFixClick = { PermissionHelper.openExactAlarmSettings(it) }
             ),
             RequirementCheck(
                 id = "shabbat_shizuku",
-                title = "Shizuku / WRITE_SECURE_SETTINGS (לכיבוי Wi-Fi, בלוטות׳, מיקום וחיסכון)",
-                description = if (shizukuReady) {
-                    "Shizuku מחובר — שליטה מלאה בכל מתגי המערכת."
-                } else {
-                    "באנדרואיד 13+ אפליקציה רגילה חסומה מלכבות Wi-Fi/Bluetooth/מיקום/חיסכון סוללה בלי Shizuku (או הרשאת ADB)."
-                },
+                title = strings.shabbatReqShizukuTitle,
+                description = if (shizukuReady) strings.shabbatReqShizukuReadyDesc else strings.shabbatReqShizukuMissingDesc,
                 isSatisfied = shizukuReady || hasSecure,
                 isRequired = false,
-                actionLabel = if (shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED) "אשר Shizuku" else "פרטי אפליקציה",
+                actionLabel = if (shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED) {
+                    strings.shabbatReqShizukuApproveBtn
+                } else {
+                    strings.shabbatReqShizukuDetailsBtn
+                },
                 onFixClick = {
                     if (shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED) {
                         ShizukuHelper.requestPermission()
@@ -169,6 +184,9 @@ object ShabbatModeFeature : FeaturePlugin {
     override fun SettingsContent(context: Context) {
         val cfg by ShabbatRepository.state.collectAsState()
         val shizukuStatus by ShizukuHelper.status.collectAsState()
+        val currentLang by LanguageRepository.language.collectAsState()
+        val strings = LocalAppStrings.current
+        val locale = LanguageRepository.effectiveLocale(currentLang)
         val scope = rememberCoroutineScope()
 
         val window = if (cfg.latitude != null && cfg.longitude != null) {
@@ -188,35 +206,43 @@ object ShabbatModeFeature : FeaturePlugin {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Location & Computed Zmanim Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = if (cfg.locationLabel.isNotBlank()) "מיקום נוכחי: ${cfg.locationLabel}" else "מיקום טרם נקבע",
+                        text = if (cfg.locationLabel.isNotBlank()) {
+                            strings.shabbatCurrentLocation(cfg.locationLabel)
+                        } else {
+                            strings.shabbatNoLocationYet
+                        },
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (window != null) {
                         Text(
-                            text = "כניסת מצב שבת (שקיעה): ${formatDateTime(window.entryTimeMillis)}",
+                            text = strings.shabbatEntryTime(formatDateTime(window.entryTimeMillis, locale)),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = "יציאת מצב שבת (צאת הכוכבים): ${formatDateTime(window.exitTimeMillis)}",
+                            text = strings.shabbatExitTime(formatDateTime(window.exitTimeMillis, locale)),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         if (cfg.alarmEnabled) {
                             Text(
-                                text = "שעון שבת: ${formatTime(window.firstAlarmMillis)} (${cfg.alarmRingSeconds} שנ׳) ואז ${formatTime(window.secondAlarmMillis)} (${cfg.alarmRingSeconds} שנ׳)",
+                                text = strings.shabbatAlarmPreview(
+                                    formatTime(window.firstAlarmMillis, locale),
+                                    cfg.alarmRingSeconds,
+                                    formatTime(window.secondAlarmMillis, locale),
+                                    cfg.alarmRingSeconds
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                     } else {
                         Text(
-                            text = "לחץ על רענון מיקום כדי לחשב זמני שקיעה וצאת הכוכבים.",
+                            text = strings.shabbatNeedLocHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -238,15 +264,14 @@ object ShabbatModeFeature : FeaturePlugin {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("רענן מיקום וחשב זמנים מחדש")
+                        Text(strings.shabbatRefreshLocationBtn)
                     }
                 }
             }
 
-            // Tzeit calculation angle selector
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("שיטת חישוב צאת הכוכבים", style = MaterialTheme.typography.titleSmall)
+                    Text(strings.shabbatTzeitMethodTitle, style = MaterialTheme.typography.titleSmall)
                     TzeitAngle.entries.forEach { angle ->
                         FilterChip(
                             selected = cfg.tzeitAngle == angle,
@@ -254,49 +279,44 @@ object ShabbatModeFeature : FeaturePlugin {
                                 ShabbatRepository.update(context) { it.copy(tzeitAngle = angle) }
                                 ShabbatScheduler.scheduleAll(context)
                             },
-                            label = { Text(angle.label) }
+                            label = { Text(strings.tzeitLabel(angle)) }
                         )
                     }
                 }
             }
 
-            // Power-saving toggles
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("מה לכבות / להפעיל בכניסת שבת (ולשחזר במוצ״ש)", style = MaterialTheme.typography.titleSmall)
-                    ToggleRow("כיבוי מיקום (GPS)", cfg.toggleLocation) { v ->
+                    Text(strings.shabbatTogglesTitle, style = MaterialTheme.typography.titleSmall)
+                    ToggleRow(strings.shabbatToggleLocation, cfg.toggleLocation) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleLocation = v) }
                     }
-                    ToggleRow("הפעלת חיסכון בסוללה", cfg.toggleBatterySaver) { v ->
+                    ToggleRow(strings.shabbatToggleBatterySaver, cfg.toggleBatterySaver) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleBatterySaver = v) }
                     }
-                    ToggleRow("כיבוי Wi-Fi", cfg.toggleWifi) { v ->
+                    ToggleRow(strings.shabbatToggleWifi, cfg.toggleWifi) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleWifi = v) }
                     }
-                    ToggleRow("כיבוי Bluetooth", cfg.toggleBluetooth) { v ->
+                    ToggleRow(strings.shabbatToggleBluetooth, cfg.toggleBluetooth) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleBluetooth = v) }
                     }
-                    ToggleRow("כיבוי סנכרון אוטומטי ברקע", cfg.toggleAutoSync) { v ->
+                    ToggleRow(strings.shabbatToggleAutoSync, cfg.toggleAutoSync) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleAutoSync = v) }
                     }
-                    ToggleRow("מצב נא לא להפריע (DND)", cfg.toggleDoNotDisturb) { v ->
+                    ToggleRow(strings.shabbatToggleDnd, cfg.toggleDoNotDisturb) { v ->
                         ShabbatRepository.update(context) { it.copy(toggleDoNotDisturb = v) }
                     }
                 }
             }
 
-            // Shabbat 09:00 Alarm Card
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToggleRow(
-                        "שעון מעורר לשבת ב-09:00 (דקה + הפסקה 5 דק׳ + דקה)",
-                        cfg.alarmEnabled
-                    ) { v ->
+                    ToggleRow(strings.shabbatAlarmTitle, cfg.alarmEnabled) { v ->
                         ShabbatRepository.update(context) { it.copy(alarmEnabled = v) }
                         ShabbatScheduler.scheduleAll(context)
                     }
                     Text(
-                        text = "השעון נדלק אוטומטית ב-09:00 לדקה אחת, מפסיק לבד (ללא צורך בנגיעה), ממתין 5 דקות ופועל שוב לדקה אחת ב-09:06.",
+                        text = strings.shabbatAlarmDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -304,20 +324,19 @@ object ShabbatModeFeature : FeaturePlugin {
                         onClick = { ShabbatAlarmService.startAlarm(context, round = 1, ringSeconds = 10) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("בדוק שעון מעורר (10 שניות)")
+                        Text(strings.shabbatTestAlarmBtn)
                     }
                 }
             }
 
-            // Shizuku / Manual test controls
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("בדיקה ושליטת מערכת", style = MaterialTheme.typography.titleSmall)
+                    Text(strings.shabbatSystemControlTitle, style = MaterialTheme.typography.titleSmall)
                     Text(
                         text = when (shizukuStatus) {
-                            ShizukuStatus.READY -> "Shizuku מחובר ומוכן — שליטה מלאה ב-Wi-Fi, Bluetooth, מיקום וחיסכון סוללה."
-                            ShizukuStatus.PERMISSION_REQUIRED -> "Shizuku פועל אך ממתין לאישור הרשאה."
-                            ShizukuStatus.NOT_RUNNING -> "Shizuku לא פועל. כדי לכבות אוטומטית Wi-Fi, Bluetooth, מיקום וחיסכון בסוללה באנדרואיד 13+, מומלץ להפעיל Shizuku (אלחוטית דרך Wireless Debugging)."
+                            ShizukuStatus.READY -> strings.shabbatShizukuReadyText
+                            ShizukuStatus.PERMISSION_REQUIRED -> strings.shabbatShizukuPermText
+                            ShizukuStatus.NOT_RUNNING -> strings.shabbatShizukuMissingText
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -327,29 +346,25 @@ object ShabbatModeFeature : FeaturePlugin {
                             onClick = { ShizukuHelper.requestPermission() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("אשר הרשאת Shizuku")
+                            Text(strings.shabbatApproveShizukuBtn)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = {
-                                scope.launch {
-                                    ShabbatDeviceController.enterShabbatMode(context)
-                                }
+                                scope.launch { ShabbatDeviceController.enterShabbatMode(context) }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("הפעל מצב שבת")
+                            Text(strings.shabbatEnterNowBtn)
                         }
                         OutlinedButton(
                             onClick = {
-                                scope.launch {
-                                    ShabbatDeviceController.exitShabbatMode(context)
-                                }
+                                scope.launch { ShabbatDeviceController.exitShabbatMode(context) }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("כבה ושחזר")
+                            Text(strings.shabbatExitNowBtn)
                         }
                     }
                 }
@@ -373,13 +388,13 @@ object ShabbatModeFeature : FeaturePlugin {
         }
     }
 
-    private fun formatDateTime(millis: Long): String {
-        val fmt = SimpleDateFormat("EEEE HH:mm", Locale("he"))
+    private fun formatDateTime(millis: Long, locale: Locale): String {
+        val fmt = SimpleDateFormat("EEEE HH:mm", locale)
         return fmt.format(Date(millis))
     }
 
-    private fun formatTime(millis: Long): String {
-        val fmt = SimpleDateFormat("HH:mm", Locale("he"))
+    private fun formatTime(millis: Long, locale: Locale): String {
+        val fmt = SimpleDateFormat("HH:mm", locale)
         return fmt.format(Date(millis))
     }
 }

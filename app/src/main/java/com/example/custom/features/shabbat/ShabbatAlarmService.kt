@@ -15,6 +15,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.custom.MainActivity
+import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.notifications.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +25,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Plays the Shabbat morning alarm for a fixed duration (default 60 seconds)
- * and automatically stops without requiring user interaction.
- */
 class ShabbatAlarmService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -121,6 +118,7 @@ class ShabbatAlarmService : Service() {
     }
 
     private fun buildNotification(round: Int, ringSeconds: Int): Notification {
+        val strings = AppStrings.forContext(this)
         val openIntent = PendingIntent.getActivity(
             this,
             0,
@@ -134,15 +132,15 @@ class ShabbatAlarmService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val title = if (round == 2) "שעון שבת (צלצול שני)" else "שעון שבת (צלצול ראשון)"
+        val title = if (round == 2) strings.shabbatAlarmNotifRound2 else strings.shabbatAlarmNotifRound1
         return NotificationCompat.Builder(this, NotificationHelper.CHANNEL_SHABBAT_ALARM)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
-            .setContentText("פועל למשך $ringSeconds שניות וייכבה אוטומטית")
+            .setContentText(strings.shabbatAlarmNotifBody(ringSeconds))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "עצור", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, strings.shabbatAlarmStopAction, stopIntent)
             .setOngoing(true)
             .build()
     }

@@ -15,6 +15,8 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
 
 class NightBlockerOverlay(private val appContext: Context) {
     private var overlayView: View? = null
@@ -25,13 +27,15 @@ class NightBlockerOverlay(private val appContext: Context) {
         mainHandler.post {
             if (overlayView != null) return@post
             val wm = appContext.getSystemService(WindowManager::class.java) ?: return@post
+            val strings = AppStrings.forContext(appContext)
+            val isRtl = LanguageRepository.isHebrew(appContext)
 
             val container = LinearLayout(appContext).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setBackgroundColor(Color.parseColor("#F20B1020"))
                 setPadding(64, 64, 64, 64)
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                layoutDirection = if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             }
 
             val card = LinearLayout(appContext).apply {
@@ -45,16 +49,15 @@ class NightBlockerOverlay(private val appContext: Context) {
             }
 
             val title = TextView(appContext).apply {
-                text = "מצב לילה פעיל — זמן לישון"
+                text = strings.nightOverlayTitle
                 textSize = 22f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
             }
 
-            val detail = if (reason.isNotBlank()) " ($reason)" else ""
             val subtitle = TextView(appContext).apply {
-                text = "הגישה אל $appName$detail נחסמה אוטומטית עד $endTimeFormatted.\nבשעות הלילה מותרות רק אפליקציות נחוצות."
+                text = strings.nightOverlayBody(appName, reason, endTimeFormatted)
                 textSize = 15f
                 setTextColor(Color.parseColor("#CBD5E1"))
                 gravity = Gravity.CENTER
@@ -62,7 +65,7 @@ class NightBlockerOverlay(private val appContext: Context) {
             }
 
             val button = Button(appContext).apply {
-                text = "חזור למסך הבית"
+                text = strings.fbReturnHomeBtn
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 setPadding(48, 24, 48, 24)
