@@ -89,12 +89,14 @@ object FacebookUsageRepository {
         val current = load(context)
         if (!current.enabled) return current
         val nextSeconds = (current.usedSecondsToday + 1).coerceAtMost(current.dailyLimitSeconds + 60)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_DATE, current.dateKey)
-            .putInt(KEY_USED_SECONDS, nextSeconds)
-            .putString(KEY_LAST_SOURCE, sourceLabel)
-            .apply()
+        if (needsCounterWrite(current, nextSeconds, sourceLabel)) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_DATE, current.dateKey)
+                .putInt(KEY_USED_SECONDS, nextSeconds)
+                .putString(KEY_LAST_SOURCE, sourceLabel)
+                .apply()
+        }
 
         val updated = current.copy(
             usedSecondsToday = nextSeconds,
@@ -104,6 +106,9 @@ object FacebookUsageRepository {
         _state.value = updated
         return updated
     }
+
+    internal fun needsCounterWrite(current: FacebookUsageSnapshot, seconds: Int, source: String): Boolean =
+        current.usedSecondsToday != seconds || current.lastDetectedSource != source
 
     @Synchronized
     fun updatePresence(context: Context, onFacebook: Boolean, sourceLabel: String = "") {
