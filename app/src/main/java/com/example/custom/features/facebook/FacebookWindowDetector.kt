@@ -44,7 +44,8 @@ object FacebookWindowDetector {
                     allowBrowserBlock = window.isActive || window.isFocused)
                 if (MessengerReelLimitRule.shouldInspectWindow(
                         detected = result.detected,
-                        isMessengerApp = result.packageName in FacebookUrlMatcher.messengerPackages,
+                        isMessengerApp = result.isMessengerContext ||
+                            result.packageName in FacebookUrlMatcher.messengerPackages,
                         isReelFeed = result.isReelFeed
                     )
                 ) return result
@@ -153,6 +154,7 @@ object FacebookWindowDetector {
         val queue = ArrayDeque<NodeVisit>()
         val messengerReelActions = mutableSetOf<MessengerReelLimitRule.ReelEngagementAction>()
         var hasMessengerReelsTitle = false
+        var hasFacebookHost = false
         var isReelFeed = false
         var hasSharedReelLink = false
         var visited = 0
@@ -180,6 +182,9 @@ object FacebookWindowDetector {
                         hasSharedReelLink = true
                     }
                     if (isMessengerApp) {
+                        hasFacebookHost = hasFacebookHost ||
+                            FacebookUrlMatcher.isFacebookUrlText(text) ||
+                            FacebookUrlMatcher.isFacebookUrlText(description)
                         hasMessengerReelsTitle = hasMessengerReelsTitle ||
                             MessengerReelLimitRule.isMessengerReelsTitleMarker(text, description)
                         MessengerReelLimitRule.messengerReelEngagementAction(description, viewId)
@@ -208,7 +213,14 @@ object FacebookWindowDetector {
             hasReelsTitle = hasMessengerReelsTitle,
             engagementActions = messengerReelActions
         )
-        return ReelScanResult(isReelFeed || isMessengerReelViewer, hasSharedReelLink)
+        val isMessengerFacebookReelsPage = MessengerReelLimitRule.isMessengerFacebookReelsPage(
+            hasFacebookHost = hasFacebookHost,
+            hasReelsTitle = hasMessengerReelsTitle
+        )
+        return ReelScanResult(
+            isReelFeed || isMessengerReelViewer || isMessengerFacebookReelsPage,
+            hasSharedReelLink
+        )
     }
 
     private fun inspectWindowRoot(

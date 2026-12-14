@@ -119,6 +119,7 @@ class MessengerReelLimitRuleTest {
             MessengerReelLimitRule.ReelEngagementAction.SHARE
         )
         assertTrue(MessengerReelLimitRule.isMessengerReelsTitleMarker("Reels", ""))
+        assertTrue(MessengerReelLimitRule.isMessengerReelsTitleMarker("Reels", "Reels"))
         assertTrue(MessengerReelLimitRule.isMessengerReelViewer(true, actions))
         assertFalse(MessengerReelLimitRule.isMessengerReelViewer(true, emptySet()))
         assertFalse(MessengerReelLimitRule.isMessengerReelViewer(false, actions))
@@ -140,6 +141,15 @@ class MessengerReelLimitRuleTest {
                 viewId = "share_button"
             ) == MessengerReelLimitRule.ReelEngagementAction.SHARE
         )
+    }
+
+    @Test
+    fun `Facebook URL and Reels title identify the Messenger embedded Reels screen`() {
+        assertTrue(FacebookUrlMatcher.isFacebookUrlText("facebook.com"))
+        assertTrue(MessengerReelLimitRule.isMessengerReelsTitleMarker("Reels", "Reels"))
+        assertTrue(MessengerReelLimitRule.isMessengerFacebookReelsPage(true, true))
+        assertFalse(MessengerReelLimitRule.isMessengerFacebookReelsPage(false, true))
+        assertFalse(MessengerReelLimitRule.isMessengerFacebookReelsPage(true, false))
     }
 
     @Test

@@ -56,8 +56,8 @@ object MessengerReelLimitRule {
     }
 
     fun isMessengerReelsTitleMarker(text: String, description: String): Boolean {
-        val marker = "$text $description".trim().lowercase(Locale.ROOT)
-        return marker == "reels" || marker == "facebook reels" || marker == "רילס"
+        val titles = setOf("reels", "facebook reels", "רילס")
+        return listOf(text, description).any { it.trim().lowercase(Locale.ROOT) in titles }
     }
 
     fun isMessengerCustomTabLabel(text: String?, description: String?): Boolean =
@@ -86,6 +86,12 @@ object MessengerReelLimitRule {
         engagementActions: Set<ReelEngagementAction>
     ): Boolean =
         hasReelsTitle && engagementActions.size >= 2
+
+    fun isMessengerFacebookReelsPage(
+        hasFacebookHost: Boolean,
+        hasReelsTitle: Boolean
+    ): Boolean =
+        hasFacebookHost && hasReelsTitle
 
     fun isSharedReelLinkMarker(text: String, description: String, viewId: String): Boolean {
         val normalizedId = viewId.substringAfterLast('/').lowercase(Locale.ROOT)
