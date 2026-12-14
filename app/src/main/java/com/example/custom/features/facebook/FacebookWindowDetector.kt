@@ -202,6 +202,7 @@ object FacebookWindowDetector {
                     detected = includeMessengerApp,
                     sourceLabel = "Messenger",
                     packageName = pkg,
+                    isReelFeed = reelScan.isReelFeed,
                     messengerReelCountHint = reelScan.messengerReelCount
                 )
             }

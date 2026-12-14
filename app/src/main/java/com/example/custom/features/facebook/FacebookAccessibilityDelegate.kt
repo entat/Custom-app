@@ -23,6 +23,8 @@ class FacebookAccessibilityDelegate(
     private var lastBlockActionMs = 0L
     private var consecutiveBlocks = 0
     private var lastReelFeed = false
+    private var messengerLinkDetectedMs = 0L
+    private var messengerSharedReelActive = false
     private val browserOverlay = FacebookBrowserPageOverlay()
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
@@ -45,22 +47,31 @@ class FacebookAccessibilityDelegate(
             includeMessengerApp = snapshot.includeMessengerApp
         )
 
-        if (detection.messengerReelCountHint > 0) {
+        if (detection.packageName in FacebookUrlMatcher.messengerPackages &&
+            detection.messengerReelCountHint > 0
+        ) {
             FacebookUsageRepository.updateMessengerSentReelCount(
                 appContext,
                 detection.messengerReelCountHint
             )
+            messengerLinkDetectedMs = now
         }
 
         handleMessengerReelRule(
             service,
             detection,
             FacebookUsageRepository.load(appContext),
-            event.eventType
+            event.eventType,
+            now
         )
 
         FacebookUsageRepository.updatePresence(appContext, detection.detected, detection.sourceLabel)
-        if (detection.detected && snapshot.isLimitReached) {
+        if (detection.detected && MessengerReelLimitRule.shouldBlockDailyLimit(
+                isLimitReached = snapshot.isLimitReached,
+                messengerLimitEnabled = snapshot.limitMessengerSentReels,
+                messengerSharedReelActive = messengerSharedReelActive
+            )
+        ) {
             enforceBlock(service, detection, snapshot.dailyLimitMinutes)
         } else {
             consecutiveBlocks = 0
@@ -82,17 +93,22 @@ class FacebookAccessibilityDelegate(
             includeMessengerApp = snapshot.includeMessengerApp
         )
 
-        if (detection.messengerReelCountHint > 0) {
+        val now = SystemClock.elapsedRealtime()
+        if (detection.packageName in FacebookUrlMatcher.messengerPackages &&
+            detection.messengerReelCountHint > 0
+        ) {
             FacebookUsageRepository.updateMessengerSentReelCount(
                 appContext,
                 detection.messengerReelCountHint
             )
+            messengerLinkDetectedMs = now
         }
         handleMessengerReelRule(
             service,
             detection,
             FacebookUsageRepository.load(appContext),
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            now
         )
 
         if (!detection.detected) {
@@ -103,7 +119,12 @@ class FacebookAccessibilityDelegate(
         }
 
         val updated = FacebookUsageRepository.recordSecondOnFacebook(appContext, detection.sourceLabel)
-        if (updated.isLimitReached) {
+        if (MessengerReelLimitRule.shouldBlockDailyLimit(
+                isLimitReached = updated.isLimitReached,
+                messengerLimitEnabled = updated.limitMessengerSentReels,
+                messengerSharedReelActive = messengerSharedReelActive
+            )
+        ) {
             enforceBlock(service, detection, updated.dailyLimitMinutes)
         } else {
             browserOverlay.dismiss()
@@ -114,29 +135,47 @@ class FacebookAccessibilityDelegate(
         service: AccessibilityService,
         detection: FacebookDetectionResult,
         snapshot: com.example.custom.features.facebook.FacebookUsageSnapshot,
-        eventType: Int
+        eventType: Int,
+        nowMs: Long
     ) {
         if (!snapshot.limitMessengerSentReels) {
             lastReelFeed = false
             return
         }
 
-        if (!detection.isReelFeed) {
+        val cameFromMessenger = MessengerReelLimitRule.isRecentMessengerLink(
+            nowMs,
+            messengerLinkDetectedMs
+        )
+        val openedInMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+        if (!detection.isReelFeed || !cameFromMessenger || openedInMessengerApp) {
             lastReelFeed = false
+            messengerSharedReelActive = false
             return
         }
 
+        messengerSharedReelActive = true
+
         if (!lastReelFeed) {
             FacebookUsageRepository.resetMessengerReelsViewed(appContext)
+            val firstReel = MessengerReelLimitRule.enteredFeed()
+            repeat(firstReel - 1) {
+                FacebookUsageRepository.recordMessengerReelViewed(appContext)
+            }
             FacebookUsageRepository.recordMessengerReelViewed(appContext)
             lastReelFeed = true
         } else if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            FacebookUsageRepository.recordMessengerReelViewed(appContext)
+            val updatedBeforeScroll = FacebookUsageRepository.load(appContext)
+            val viewedCount = MessengerReelLimitRule.scrolled(
+                updatedBeforeScroll.messengerReelsViewedToday
+            )
+            repeat(viewedCount - updatedBeforeScroll.messengerReelsViewedToday) {
+                FacebookUsageRepository.recordMessengerReelViewed(appContext)
+            }
         }
 
         val updated = FacebookUsageRepository.load(appContext)
-        val sentCount = updated.messengerSentReelCount
-        if (sentCount > 0 && updated.messengerReelsViewedToday > sentCount) {
+        if (MessengerReelLimitRule.shouldBlock(updated.messengerReelsViewedToday)) {
             val now = SystemClock.elapsedRealtime()
             if (now - lastBlockActionMs >= 700L) {
                 lastBlockActionMs = now
@@ -144,20 +183,20 @@ class FacebookAccessibilityDelegate(
                 if (Settings.canDrawOverlays(appContext)) {
                     val isHebrew = com.example.custom.core.i18n.LanguageRepository.isHebrew(appContext)
                     val message = if (isHebrew) {
-                        "נפתחו יותר רילסים מכמות הרילסים שנשלחו לך ב-Messenger."
+                        "ניתן לצפות רק ברילס שנשלח לך ב-Messenger. נא לעצור את הגלילה."
                     } else {
-                        "You have viewed more Reels than were sent to you in Messenger."
+                        "You can view only the Reel sent to you in Messenger. Stop scrolling."
                     }
                     overlay.show(
                         sourceLabel = "Messenger Reels",
-                        limitMinutes = sentCount,
+                        limitMinutes = 1,
                         onDismissToHome = {
                             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                         },
                         customSubtitle = message
                     )
                 } else {
-                    FacebookBlockedActivity.launch(appContext, "Messenger Reels", sentCount)
+                    FacebookBlockedActivity.launch(appContext, "Messenger Reels", 1)
                 }
             }
         }
