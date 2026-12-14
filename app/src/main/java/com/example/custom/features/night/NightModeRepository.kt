@@ -9,8 +9,8 @@ import java.util.Locale
 
 data class NightModeConfig(
     val enabled: Boolean = true,
-    val startMinutesOfDay: Int = 30,  // 00:30
-    val endMinutesOfDay: Int = 420,   // 07:00
+    val startMinutesOfDay: Int = DEFAULT_START_MINUTE,
+    val endMinutesOfDay: Int = DEFAULT_END_MINUTE,
     val forceStopWithShizuku: Boolean = true,
     val enableGrayscaleAtNight: Boolean = false,
     val enableDndAtNight: Boolean = false,
@@ -39,11 +39,14 @@ data class NightModeConfig(
         enabled && now >= releasedUntilMillis && isCurrentlyNightWindow(calendar)
 
     companion object {
+        const val DEFAULT_START_MINUTE = 30 // 00:30
+        const val DEFAULT_END_MINUTE = 360 // 06:00
+
         fun isMinuteInWindow(minuteOfDay: Int, startMinute: Int, endMinute: Int): Boolean {
             return if (startMinute <= endMinute) {
                 minuteOfDay in startMinute until endMinute
             } else {
-                // Wraps past midnight (e.g., 23:30 .. 07:00)
+                // Wraps past midnight (e.g., 23:30 .. 06:00)
                 minuteOfDay >= startMinute || minuteOfDay < endMinute
             }
         }
@@ -83,8 +86,8 @@ object NightModeRepository {
         if (testUntilElapsedMillis <= android.os.SystemClock.elapsedRealtime()) testUntilElapsedMillis = 0L
         val cfg = NightModeConfig(
             enabled = p.getBoolean(KEY_ENABLED, true),
-            startMinutesOfDay = p.getInt(KEY_START_MIN, 30).coerceIn(0, 1439),
-            endMinutesOfDay = p.getInt(KEY_END_MIN, 420).coerceIn(0, 1439),
+            startMinutesOfDay = p.getInt(KEY_START_MIN, NightModeConfig.DEFAULT_START_MINUTE).coerceIn(0, 1439),
+            endMinutesOfDay = p.getInt(KEY_END_MIN, NightModeConfig.DEFAULT_END_MINUTE).coerceIn(0, 1439),
             forceStopWithShizuku = p.getBoolean(KEY_FORCE_STOP, true),
             enableGrayscaleAtNight = p.getBoolean(KEY_GRAYSCALE, false),
             enableDndAtNight = p.getBoolean(KEY_DND, false),

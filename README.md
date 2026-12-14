@@ -20,9 +20,9 @@ Limits total Facebook usage to **10 minutes per day** (configurable) across ever
 - **Installed PWAs / WebAPKs & Split-Screen**: Inspects all visible interactive windows simultaneously.
 - Automatically resets at midnight and blocks access with an overlay / blocking screen once the daily quota is reached.
 
-### 2. Night Sleep Mode (`NightSleepModeFeature`, default `00:30`–`07:00`)
+### 2. Night Sleep Mode (`NightSleepModeFeature`, default `00:30`–`06:00`)
 Automatically locks down distracting apps overnight so only essential tools remain usable:
-- **Immediate overnight blocking**: Blocks all non-essential apps between `00:30` and `07:00` (configurable), including Facebook regardless of any remaining daily quota.
+- **Immediate overnight blocking**: Blocks all non-essential apps between `00:30` and `06:00` (configurable), including Facebook regardless of any remaining daily quota.
 - **Smart on-device app classifier (`NightAppClassifier`)**: Scans installed apps using Android `ApplicationInfo.category`, system intent roles (Dialer, SMS, Browser, Launcher, IME), and package/name heuristics to automatically separate **Essential** apps (Phone, SMS, Clock, Camera, Maps, Banking, Health, System/Keyboard) from **Distracting** apps (Social, Video, Games, Browsers, News, Shopping, Chat).
 - **Per-app customization**: Search, filter, and override any installed app as allowed or blocked at night.
 - **Optional Shizuku power actions**: Force-stops open distracting apps at `00:30` and toggles bedtime grayscale / Do Not Disturb.

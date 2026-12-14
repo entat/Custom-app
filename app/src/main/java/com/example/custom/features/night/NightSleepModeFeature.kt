@@ -253,11 +253,15 @@ object NightSleepModeFeature : FeaturePlugin {
                             modifier = Modifier.weight(1f)
                         ) { Text(strings.nightEndPlus15) }
                     }
-                    if (cfg.startMinutesOfDay != 30 || cfg.endMinutesOfDay != 420) {
+                    if (cfg.startMinutesOfDay != NightModeConfig.DEFAULT_START_MINUTE ||
+                        cfg.endMinutesOfDay != NightModeConfig.DEFAULT_END_MINUTE) {
                         OutlinedButton(
                             onClick = {
                                 NightModeRepository.update(context) {
-                                    it.copy(startMinutesOfDay = 30, endMinutesOfDay = 420)
+                                    it.copy(
+                                        startMinutesOfDay = NightModeConfig.DEFAULT_START_MINUTE,
+                                        endMinutesOfDay = NightModeConfig.DEFAULT_END_MINUTE
+                                    )
                                 }
                                 NightModeScheduler.scheduleNext(context)
                             },

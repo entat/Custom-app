@@ -9,15 +9,24 @@ import org.junit.Test
 class NightSleepModeTest {
 
     @Test
-    fun nightWindowMatches0030To0700() {
-        // Default 00:30 (30) to 07:00 (420)
-        assertFalse(NightModeConfig.isMinuteInWindow(minuteOfDay = 0, startMinute = 30, endMinute = 420))   // 00:00
-        assertFalse(NightModeConfig.isMinuteInWindow(minuteOfDay = 29, startMinute = 30, endMinute = 420))  // 00:29
-        assertTrue(NightModeConfig.isMinuteInWindow(minuteOfDay = 30, startMinute = 30, endMinute = 420))   // 00:30
-        assertTrue(NightModeConfig.isMinuteInWindow(minuteOfDay = 180, startMinute = 30, endMinute = 420))  // 03:00
-        assertTrue(NightModeConfig.isMinuteInWindow(minuteOfDay = 419, startMinute = 30, endMinute = 420))  // 06:59
-        assertFalse(NightModeConfig.isMinuteInWindow(minuteOfDay = 420, startMinute = 30, endMinute = 420)) // 07:00
-        assertFalse(NightModeConfig.isMinuteInWindow(minuteOfDay = 1410, startMinute = 30, endMinute = 420)) // 23:30
+    fun defaultNightWindowEndsAtSix() {
+        val config = NightModeConfig()
+        assertEquals(30, config.startMinutesOfDay)
+        assertEquals(360, config.endMinutesOfDay)
+        fun inWindow(minute: Int) = NightModeConfig.isMinuteInWindow(
+            minute, config.startMinutesOfDay, config.endMinutesOfDay
+        )
+        assertFalse(inWindow(29))
+        assertTrue(inWindow(30))
+        assertTrue(inWindow(359))
+        assertFalse(inWindow(360))
+    }
+
+    @Test
+    fun customNightWindowCanStillEndAtSeven() {
+        val config = NightModeConfig(endMinutesOfDay = 420)
+        assertTrue(NightModeConfig.isMinuteInWindow(360, config.startMinutesOfDay, config.endMinutesOfDay))
+        assertFalse(NightModeConfig.isMinuteInWindow(420, config.startMinutesOfDay, config.endMinutesOfDay))
     }
 
     @Test
