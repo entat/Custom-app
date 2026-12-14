@@ -81,7 +81,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.custom.core.accessibility.HubAccessibilityService
 import com.example.custom.core.i18n.AppLanguage
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
@@ -528,11 +527,6 @@ private fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
-    val serviceRunning by HubAccessibilityService.isRunning.collectAsState()
-
-    val activeCount = remember(resumeTrigger) {
-        FeatureRegistry.plugins.count { it.isEnabled(context) }
-    }
 
     val needsRuntimePerms = remember(resumeTrigger) {
         !PermissionHelper.hasLocationPermission(context) ||
@@ -549,66 +543,6 @@ private fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Hero Overview Banner Card
-        item(key = "hero_overview") {
-            ElevatedCard(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = strings.appName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "$activeCount / ${FeatureRegistry.plugins.size} ${strings.featureEnabledLabel}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = if (serviceRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(12.dp)
-                        ) {}
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AssistChip(
-                            onClick = {},
-                            label = {
-                                Text(
-                                    if (serviceRunning) strings.activeDefaultBadge else strings.featureDisabledLabel,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
         if (needsRuntimePerms || needsBackgroundLoc) {
             item(key = "permissions_banner") {
                 Card(

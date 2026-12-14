@@ -3,6 +3,7 @@ package com.example.custom.features.yerushamim
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,16 +26,28 @@ import com.example.custom.core.plugin.RequirementCheck
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
 import com.example.custom.features.shabbat.ShabbatRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object YerushamimLimiterFeature : FeaturePlugin {
 
+    private const val TAG = "YerushamimLimiter"
     private const val PREFS_NAME = "yerushamim_limiter_prefs"
     private const val KEY_ENABLED = "enabled"
     private const val TARGET_PACKAGE = "com.yerushamim"
+    private val notificationSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val notificationSyncMutex = Mutex()
+    private val uiState = MutableStateFlow<FeatureUiState?>(null)
+
+    @Volatile
+    private var cachedYerushamimPackage: String? = null
 
     private const val JERUSALEM_LAT = 31.7683
     private const val JERUSALEM_LNG = 35.2137
@@ -58,14 +71,38 @@ object YerushamimLimiterFeature : FeaturePlugin {
             .edit()
             .putBoolean(KEY_ENABLED, enabled)
             .apply()
-        if (enabled) {
-            evaluateAndApply(context)
-        } else {
-            restoreNotifications(context)
+        uiState.value = uiState.value?.let { current ->
+            val inJerusalem = isUserInJerusalem(context)
+            current.copy(
+                isEnabled = enabled,
+                isActiveNow = enabled && !inJerusalem,
+                statusBadge = statusBadge(enabled, inJerusalem),
+                summaryText = statusSummary(enabled, inJerusalem)
+            )
+        }
+        val appContext = context.applicationContext
+        notificationSyncScope.launch {
+            notificationSyncMutex.withLock {
+                val shouldMute = isEnabled(appContext) && !isUserInJerusalem(appContext)
+                val pkg = findYerushamimPackage(appContext)
+                val mode = if (shouldMute) "ignore" else "allow"
+                val result = ShizukuHelper.runShellCommand(
+                    appContext,
+                    "appops set $pkg POST_NOTIFICATION $mode"
+                )
+                if (result?.isSuccess != true) {
+                    Log.e(
+                        TAG,
+                        "Could not set notifications for $pkg to $mode" +
+                            (result?.let { " (exit code ${it.exitCode})" } ?: " (Shizuku unavailable)")
+                    )
+                }
+            }
         }
     }
 
     private fun findYerushamimPackage(context: Context): String {
+        cachedYerushamimPackage?.let { return it }
         val pm = context.packageManager
         val installed = runCatching {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -80,9 +117,11 @@ object YerushamimLimiterFeature : FeaturePlugin {
             val pkg = app.packageName
             val label = runCatching { pm.getApplicationLabel(app).toString().lowercase() }.getOrDefault("")
             if (pkg.contains("yerushamim") || pkg.contains("ירושמיים") || label.contains("ירושמיים") || label.contains("yerushamim")) {
+                cachedYerushamimPackage = pkg
                 return pkg
             }
         }
+        cachedYerushamimPackage = TARGET_PACKAGE
         return TARGET_PACKAGE
     }
 
@@ -101,37 +140,24 @@ object YerushamimLimiterFeature : FeaturePlugin {
         return results[0] <= JERUSALEM_RADIUS_METERS
     }
 
-    fun evaluateAndApply(context: Context) {
-        if (!isEnabled(context)) return
-        val inJerusalem = isUserInJerusalem(context)
-        val pkg = findYerushamimPackage(context)
-
-        runBlocking {
-            if (!inJerusalem) {
-                ShizukuHelper.runShellCommand(context, "appops set $pkg POST_NOTIFICATION ignore")
-            } else {
-                ShizukuHelper.runShellCommand(context, "appops set $pkg POST_NOTIFICATION allow")
-            }
-        }
-    }
-
-    private fun restoreNotifications(context: Context) {
-        val pkg = findYerushamimPackage(context)
-        runBlocking {
-            ShizukuHelper.runShellCommand(context, "appops set $pkg POST_NOTIFICATION allow")
-        }
-    }
-
     override fun observeUiState(context: Context): Flow<FeatureUiState> {
+        if (uiState.value == null) {
+            uiState.value = createUiState(context)
+        }
+        return uiState.filterNotNull()
+    }
+
+    private fun createUiState(context: Context): FeatureUiState {
         val enabled = isEnabled(context)
         val inJerusalem = isUserInJerusalem(context)
         val shizukuReady = ShizukuHelper.refreshStatus() == ShizukuStatus.READY
 
-        val badge = if (!enabled) "כבוי" else if (inJerusalem) "בירושלים (התראות פעילות)" else "מחוץ לירושלים (התראות מושתקות)"
-        val summary = if (!enabled) "" else if (inJerusalem) "אתה נמצא באזור ירושלים — ההתראות של ירושמיים פתוחות." else "אתה מחוץ לירושלים — ההתראות של ירושמיים מושתקות אוטומטית."
-
-        val reqs = buildList {
-            add(
+        return FeatureUiState(
+            isEnabled = enabled,
+            isActiveNow = enabled && !inJerusalem,
+            statusBadge = statusBadge(enabled, inJerusalem),
+            summaryText = statusSummary(enabled, inJerusalem),
+            requirements = listOf(
                 RequirementCheck(
                     id = "shizuku",
                     title = "הרשאת Shizuku (לשליטה בהתראות)",
@@ -142,23 +168,23 @@ object YerushamimLimiterFeature : FeaturePlugin {
                     onFixClick = { ShizukuHelper.requestPermission() }
                 )
             )
-        }
-
-        return MutableStateFlow(
-            FeatureUiState(
-                isEnabled = enabled,
-                isActiveNow = enabled && !inJerusalem,
-                statusBadge = badge,
-                summaryText = summary,
-                requirements = reqs
-            )
-        ).asStateFlow()
+        )
     }
+
+    private fun statusBadge(enabled: Boolean, inJerusalem: Boolean): String =
+        if (!enabled) "כבוי" else if (inJerusalem) "בירושלים (התראות פעילות)" else "מחוץ לירושלים (התראות מושתקות)"
+
+    private fun statusSummary(enabled: Boolean, inJerusalem: Boolean): String =
+        if (!enabled) "" else if (inJerusalem) {
+            "אתה נמצא באזור ירושלים — ההתראות של ירושמיים פתוחות."
+        } else {
+            "אתה מחוץ לירושלים — ההתראות של ירושמיים מושתקות אוטומטית."
+        }
 
     @Composable
     override fun SettingsContent(context: Context) {
         val inJerusalem = isUserInJerusalem(context)
-        val pkg = findYerushamimPackage(context)
+        val pkg = cachedYerushamimPackage ?: TARGET_PACKAGE
 
         Card(
             shape = RoundedCornerShape(18.dp),
