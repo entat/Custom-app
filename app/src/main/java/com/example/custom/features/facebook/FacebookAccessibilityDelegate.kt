@@ -22,6 +22,7 @@ class FacebookAccessibilityDelegate(
     private var lastEventScanMs = 0L
     private var lastBlockActionMs = 0L
     private var consecutiveBlocks = 0
+    private var lastReelFeed = false
     private val browserOverlay = FacebookBrowserPageOverlay()
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
@@ -42,6 +43,20 @@ class FacebookAccessibilityDelegate(
             service = service,
             ownPackageName = appContext.packageName,
             includeMessengerApp = snapshot.includeMessengerApp
+        )
+
+        if (detection.messengerReelCountHint > 0) {
+            FacebookUsageRepository.updateMessengerSentReelCount(
+                appContext,
+                detection.messengerReelCountHint
+            )
+        }
+
+        handleMessengerReelRule(
+            service,
+            detection,
+            FacebookUsageRepository.load(appContext),
+            event.eventType
         )
 
         FacebookUsageRepository.updatePresence(appContext, detection.detected, detection.sourceLabel)
@@ -67,6 +82,19 @@ class FacebookAccessibilityDelegate(
             includeMessengerApp = snapshot.includeMessengerApp
         )
 
+        if (detection.messengerReelCountHint > 0) {
+            FacebookUsageRepository.updateMessengerSentReelCount(
+                appContext,
+                detection.messengerReelCountHint
+            )
+        }
+        handleMessengerReelRule(
+            service,
+            detection,
+            FacebookUsageRepository.load(appContext),
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        )
+
         if (!detection.detected) {
             FacebookUsageRepository.updatePresence(appContext, onFacebook = false)
             consecutiveBlocks = 0
@@ -79,6 +107,59 @@ class FacebookAccessibilityDelegate(
             enforceBlock(service, detection, updated.dailyLimitMinutes)
         } else {
             browserOverlay.dismiss()
+        }
+    }
+
+    private fun handleMessengerReelRule(
+        service: AccessibilityService,
+        detection: FacebookDetectionResult,
+        snapshot: com.example.custom.features.facebook.FacebookUsageSnapshot,
+        eventType: Int
+    ) {
+        if (!snapshot.limitMessengerSentReels) {
+            lastReelFeed = false
+            return
+        }
+
+        if (!detection.isReelFeed) {
+            lastReelFeed = false
+            return
+        }
+
+        if (!lastReelFeed) {
+            FacebookUsageRepository.resetMessengerReelsViewed(appContext)
+            FacebookUsageRepository.recordMessengerReelViewed(appContext)
+            lastReelFeed = true
+        } else if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            FacebookUsageRepository.recordMessengerReelViewed(appContext)
+        }
+
+        val updated = FacebookUsageRepository.load(appContext)
+        val sentCount = updated.messengerSentReelCount
+        if (sentCount > 0 && updated.messengerReelsViewedToday > sentCount) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastBlockActionMs >= 700L) {
+                lastBlockActionMs = now
+                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                if (Settings.canDrawOverlays(appContext)) {
+                    val isHebrew = com.example.custom.core.i18n.LanguageRepository.isHebrew(appContext)
+                    val message = if (isHebrew) {
+                        "נפתחו יותר רילסים מכמות הרילסים שנשלחו לך ב-Messenger."
+                    } else {
+                        "You have viewed more Reels than were sent to you in Messenger."
+                    }
+                    overlay.show(
+                        sourceLabel = "Messenger Reels",
+                        limitMinutes = sentCount,
+                        onDismissToHome = {
+                            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                        },
+                        customSubtitle = message
+                    )
+                } else {
+                    FacebookBlockedActivity.launch(appContext, "Messenger Reels", sentCount)
+                }
+            }
         }
     }
 
@@ -108,9 +189,13 @@ class FacebookAccessibilityDelegate(
         }
 
         if (Settings.canDrawOverlays(appContext)) {
-            overlay.show(sourceLabel, limitMinutes) {
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-            }
+            overlay.show(
+                sourceLabel = sourceLabel,
+                limitMinutes = limitMinutes,
+                onDismissToHome = {
+                    service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                }
+            )
         } else {
             FacebookBlockedActivity.launch(appContext, sourceLabel, limitMinutes)
         }

@@ -10,12 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +34,9 @@ import com.example.custom.core.system.PermissionHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlin.math.roundToInt
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitSwitch as Switch
 
 object FacebookLimiterFeature : FeaturePlugin {
 
@@ -142,7 +142,7 @@ object FacebookLimiterFeature : FeaturePlugin {
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                containerColor = TransitPalette.elevated,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -209,6 +209,30 @@ object FacebookLimiterFeature : FeaturePlugin {
                             checked = snapshot.includeMessengerApp,
                             onCheckedChange = {
                                 FacebookUsageRepository.setIncludeMessengerApp(context, it)
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = strings.fbLimitSentReelsTitle,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = strings.fbLimitSentReelsDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = snapshot.limitMessengerSentReels,
+                            onCheckedChange = {
+                                FacebookUsageRepository.setLimitMessengerSentReels(context, it)
                             }
                         )
                     }

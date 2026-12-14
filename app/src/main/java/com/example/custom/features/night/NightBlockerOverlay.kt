@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
+import androidx.core.graphics.toColorInt
 
 /** Blocks one verified app window without launching an Activity or taking system input focus. */
 internal class NightBlockerOverlay {
@@ -34,17 +35,29 @@ internal class NightBlockerOverlay {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutDirection = if (LanguageRepository.isHebrew(service)) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
-            setBackgroundColor(0xFF121A2B.toInt())
-            setPadding(24, 24, 24, 24)
+            setBackgroundColor("#EBEBEB".toColorInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor("#EBEBEB".toColorInt())
+                cornerRadius = 2f
+                setStroke(2, "#18181B".toColorInt())
+            }
+            setPadding(20, 20, 20, 20)
             isClickable = true
             addView(TextView(service).apply {
                 text = message
                 gravity = Gravity.CENTER
                 textSize = 17f
-                setTextColor(0xFFFFFFFF.toInt())
+                setTextColor("#111111".toColorInt())
             })
             addView(Button(service).apply {
                 text = strings.nightTestExitBtn
+                setTextColor("#FFFFFF".toColorInt())
+                setPadding(24, 14, 24, 14)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor("#0039A6".toColorInt())
+                    cornerRadius = 2f
+                    setStroke(2, "#18181B".toColorInt())
+                }
                 setOnClickListener { onRelease() }
             })
         }

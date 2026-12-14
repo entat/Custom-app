@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,6 +39,10 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitSwitch as Switch
+import com.example.custom.ui.theme.TransitShape
 
 object ShabbatModeFeature : FeaturePlugin {
 
@@ -221,7 +222,7 @@ object ShabbatModeFeature : FeaturePlugin {
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                containerColor = TransitPalette.elevated,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

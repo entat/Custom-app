@@ -6,12 +6,11 @@ import android.location.Location
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +34,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitShape
 
 object YerushamimLimiterFeature : FeaturePlugin {
 
@@ -187,7 +188,7 @@ object YerushamimLimiterFeature : FeaturePlugin {
         val pkg = cachedYerushamimPackage ?: TARGET_PACKAGE
 
         Card(
-            shape = RoundedCornerShape(18.dp),
+            shape = TransitShape,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -202,7 +203,7 @@ object YerushamimLimiterFeature : FeaturePlugin {
                 Text(
                     text = if (inJerusalem) "📍 אתה נמצא כרגע באזור ירושלים (התראות 'ירושמיים' מותרות)." else "📍 אתה נמצא מחוץ לירושלים (התראות 'ירושמיים' מושתקות אוטומטית).",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (inJerusalem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = if (inJerusalem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = "חבילת אפליקציה מזוהה: $pkg",

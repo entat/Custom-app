@@ -24,15 +24,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -43,9 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +53,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -73,7 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +84,7 @@ import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeaturePlugin
+import com.example.custom.core.plugin.FeatureCategory
 import com.example.custom.core.plugin.FeatureRegistry
 import com.example.custom.core.plugin.FeatureUiState
 import com.example.custom.core.system.AppUpdateChecker
@@ -98,6 +97,12 @@ import com.example.custom.features.shabbat.ShabbatScheduler
 import com.example.custom.ui.onboarding.OnboardingPrefs
 import com.example.custom.ui.onboarding.OnboardingWizardDialog
 import com.example.custom.ui.theme.CustomHubTheme
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitCard as ElevatedCard
+import com.example.custom.ui.theme.TransitIndexTab
+import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitSwitch as Switch
+import com.example.custom.ui.theme.TransitShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -341,8 +346,8 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                         }
                     } else {
                         Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = TransitShape,
+                            color = TransitPalette.accent,
                             modifier = Modifier
                                 .padding(start = 12.dp, end = 4.dp)
                                 .size(36.dp)
@@ -352,7 +357,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                                     imageVector = Icons.Rounded.Shield,
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = TransitPalette.white
                                 )
                             }
                         }
@@ -375,17 +380,10 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
             )
         }
     ) { innerPadding ->
-        val backgroundBrush = Brush.verticalGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.background,
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-                MaterialTheme.colorScheme.background
-            )
-        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundBrush)
+                .background(TransitPalette.screen)
                 .padding(innerPadding)
         ) {
             if (selectedPlugin == null) {
@@ -429,15 +427,15 @@ private fun AppSettingsDialog(
         onDismissRequest = onDismiss,
         icon = {
             Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = TransitShape,
+                color = TransitPalette.accent,
                 modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.Language,
+                        imageVector = Icons.Rounded.Settings,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = TransitPalette.white
                     )
                 }
             }
@@ -448,62 +446,53 @@ private fun AppSettingsDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = strings.languageSectionTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                langOptions.forEach { (lang, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectLanguage(lang) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Language,
+                    title = strings.languageSectionTitle,
+                    initiallyExpanded = true
+                ) {
+                    langOptions.forEach { (lang, label) ->
+                        SettingsChoiceRow(
+                            label = label,
                             selected = currentLanguage == lang,
                             onClick = { onSelectLanguage(lang) }
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = strings.themeSectionTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                themeOptions.forEach { (mode, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { com.example.custom.ui.theme.ThemePrefs.setThemeMode(context, mode) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Info,
+                    title = strings.themeSectionTitle
+                ) {
+                    themeOptions.forEach { (mode, label) ->
+                        SettingsChoiceRow(
+                            label = label,
                             selected = themeMode == mode,
                             onClick = { com.example.custom.ui.theme.ThemePrefs.setThemeMode(context, mode) }
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
-                com.example.custom.core.backup.SettingsBackupControls()
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Extension,
+                    title = if (LanguageRepository.isHebrew(currentLanguage)) "רעיונות לפיצ׳רים" else "Feature ideas"
+                ) {
+                    com.example.custom.core.settings.FeatureIdeasSettings()
+                }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Extension,
+                    title = if (LanguageRepository.isHebrew(currentLanguage)) "גיבוי ושחזור" else "Backup and restore"
+                ) {
+                    com.example.custom.core.backup.SettingsBackupControls()
+                }
+
                 OutlinedButton(
                     onClick = onOpenSetupGuide,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = TransitShape
                 ) {
                     Text(strings.setupGuide)
                 }
@@ -518,6 +507,69 @@ private fun AppSettingsDialog(
 }
 
 @Composable
+private fun SettingsSectionCard(
+    icon: ImageVector,
+    title: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = TransitPalette.elevated
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expanded) content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsChoiceRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
 private fun DashboardScreen(
     modifier: Modifier = Modifier,
     resumeTrigger: Int,
@@ -527,6 +579,10 @@ private fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    var selectedCategory by rememberSaveable { mutableStateOf<FeatureCategory?>(null) }
+    val visiblePlugins = remember(selectedCategory) {
+        FeatureRegistry.plugins.filter { selectedCategory == null || it.metadata.category == selectedCategory }
+    }
 
     val needsRuntimePerms = remember(resumeTrigger) {
         !PermissionHelper.hasLocationPermission(context) ||
@@ -540,17 +596,39 @@ private fun DashboardScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item(key = "index_tabs") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = if (LanguageRepository.isHebrew()) "INDEX / CUSTOM HUB" else "INDEX / CUSTOM HUB",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TransitPalette.muted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TransitIndexTab(
+                        label = if (LanguageRepository.isHebrew()) "00 / הכל" else "00 / ALL",
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null }
+                    )
+                    FeatureCategory.entries.forEachIndexed { index, category ->
+                        TransitIndexTab(
+                            label = "${(index + 1).toString().padStart(2, '0')} / ${strings.categoryTitle(category)}",
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category }
+                        )
+                    }
+                }
+            }
+        }
+
         if (needsRuntimePerms || needsBackgroundLoc) {
             item(key = "permissions_banner") {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
+                Card(containerColor = TransitPalette.elevated) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -570,7 +648,7 @@ private fun DashboardScreen(
                             if (needsRuntimePerms) {
                                 Button(
                                     onClick = onRequestRuntimePermissions,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = TransitShape
                                 ) {
                                     Text(strings.grantLocAndNotif)
                                 }
@@ -578,7 +656,7 @@ private fun DashboardScreen(
                             if (needsBackgroundLoc) {
                                 OutlinedButton(
                                     onClick = onRequestBackgroundLocation,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = TransitShape
                                 ) {
                                     Text(strings.backgroundLocBtn)
                                 }
@@ -589,11 +667,8 @@ private fun DashboardScreen(
             }
         }
 
-        items(FeatureRegistry.plugins, key = { it.metadata.id }) { plugin ->
-            FeatureSummaryCard(
-                plugin = plugin,
-                onClick = { onFeatureClick(plugin) }
-            )
+        items(visiblePlugins, key = { it.metadata.id }) { plugin ->
+            FeatureSummaryCard(plugin = plugin, onClick = { onFeatureClick(plugin) })
         }
     }
 }
@@ -618,35 +693,40 @@ private fun FeatureSummaryCard(
     val uiState by plugin.observeUiState(context).collectAsState(initial = initial)
 
     ElevatedCard(
-        shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        containerColor = TransitPalette.surface,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (uiState.isEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(50.dp)
+                    shape = TransitShape,
+                    color = if (uiState.isEnabled) TransitPalette.accent else TransitPalette.elevated,
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = plugin.metadata.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (uiState.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (plugin.metadata.id == "facebook_limiter") {
+                            Text(
+                                text = "f",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Black,
+                                color = if (uiState.isEnabled) TransitPalette.white else TransitPalette.muted
+                            )
+                        } else {
+                            Icon(
+                                imageVector = plugin.metadata.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = if (uiState.isEnabled) TransitPalette.white else TransitPalette.ink
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.width(14.dp))
@@ -676,6 +756,7 @@ private fun FeatureSummaryCard(
                 if (plugin.allowsInAppToggle) {
                     Switch(
                         checked = uiState.isEnabled,
+                        enabled = uiState.missingRequiredCount == 0,
                         onCheckedChange = { plugin.setEnabled(context, it) }
                     )
                 }
@@ -690,8 +771,8 @@ private fun FeatureSummaryCard(
                 )
                 if (uiState.summaryText.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        shape = TransitShape,
+                        color = TransitPalette.elevated,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -709,13 +790,17 @@ private fun FeatureSummaryCard(
             ) {
                 AssistChip(
                     onClick = onClick,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = TransitShape,
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = if (uiState.isEnabled) TransitPalette.active else TransitPalette.elevated,
+                        labelColor = if (uiState.isEnabled) TransitPalette.white else TransitPalette.ink
+                    ),
                     label = { Text(uiState.statusBadge.ifBlank { strings.activeDefaultBadge }) }
                 )
                 if (uiState.missingRequiredCount > 0) {
                     AssistChip(
                         onClick = onClick,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = TransitShape,
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
@@ -724,8 +809,8 @@ private fun FeatureSummaryCard(
                             )
                         },
                         colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            labelColor = MaterialTheme.colorScheme.onErrorContainer
+                            containerColor = TransitPalette.warning,
+                            labelColor = TransitPalette.white
                         ),
                         label = { Text(strings.missingRequirements(uiState.missingRequiredCount)) }
                     )
@@ -760,7 +845,7 @@ private fun FeatureDetailScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         ElevatedCard(
-            shape = RoundedCornerShape(24.dp),
+            shape = TransitShape,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -786,6 +871,7 @@ private fun FeatureDetailScreen(
                 if (plugin.allowsInAppToggle) {
                     Switch(
                         checked = uiState.isEnabled,
+                        enabled = uiState.missingRequiredCount == 0,
                         onCheckedChange = { plugin.setEnabled(context, it) }
                     )
                 }
@@ -795,10 +881,8 @@ private fun FeatureDetailScreen(
         val missingRequirements = uiState.requirements.filter { !it.isSatisfied }
         if (missingRequirements.isNotEmpty()) {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
+                shape = TransitShape,
+                containerColor = TransitPalette.elevated,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -811,30 +895,43 @@ private fun FeatureDetailScreen(
                         fontWeight = FontWeight.Bold
                     )
                     missingRequirements.forEach { req ->
-                        Row(
+                        Card(
+                            shape = TransitShape,
+                            containerColor = TransitPalette.surface,
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(req.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    req.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { req.onFixClick(context) },
-                                shape = RoundedCornerShape(10.dp)
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(req.actionLabel)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(req.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            req.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { req.onFixClick(context) },
+                                    shape = TransitShape,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                {
+                                    Text(req.actionLabel)
+                                }
                             }
                         }
                     }

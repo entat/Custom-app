@@ -3,10 +3,13 @@ package com.example.custom.features.facebook
 import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
 import com.example.custom.core.i18n.AppStrings
+import com.example.custom.core.i18n.LanguageRepository
+import androidx.core.graphics.toColorInt
 
 /** Covers only the visible web content, keeping the browser's own controls touchable. */
 internal class FacebookBrowserPageOverlay {
@@ -45,8 +48,22 @@ internal class FacebookBrowserPageOverlay {
                     gravity = Gravity.CENTER
                     textSize = 18f
                     setPadding(24, 24, 24, 24)
-                    setTextColor(0xFFFFFFFF.toInt())
-                    setBackgroundColor(0xFF182132.toInt())
+                    setTextColor("#111111".toColorInt())
+                    layoutDirection = if (LanguageRepository.isHebrew(service)) {
+                        android.view.View.LAYOUT_DIRECTION_RTL
+                    } else {
+                        android.view.View.LAYOUT_DIRECTION_LTR
+                    }
+                    textDirection = if (LanguageRepository.isHebrew(service)) {
+                        android.view.View.TEXT_DIRECTION_RTL
+                    } else {
+                        android.view.View.TEXT_DIRECTION_LTR
+                    }
+                    background = GradientDrawable().apply {
+                        setColor("#EBEBEB".toColorInt())
+                        cornerRadius = 2f
+                        setStroke(2, "#18181B".toColorInt())
+                    }
                     // Consume touches inside the blocked page, but never outside this window.
                     isClickable = true
                 }

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.ui.theme.CustomHubTheme
+import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitShape
 
 class FacebookBlockedActivity : ComponentActivity() {
 
@@ -43,7 +45,7 @@ class FacebookBlockedActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
+                        color = TransitPalette.screen
                     ) {
                         Column(
                             modifier = Modifier
@@ -56,7 +58,7 @@ class FacebookBlockedActivity : ComponentActivity() {
                                 imageVector = Icons.Rounded.HourglassDisabled,
                                 contentDescription = null,
                                 modifier = Modifier.size(64.dp),
-                                tint = MaterialTheme.colorScheme.error
+                                tint = TransitPalette.warning
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Text(
@@ -72,7 +74,10 @@ class FacebookBlockedActivity : ComponentActivity() {
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(28.dp))
-                            Button(onClick = { goHome() }) {
+                            Button(
+                                onClick = { goHome() },
+                                shape = TransitShape
+                            ) {
                                 Text(strings.fbReturnHomeBtn)
                             }
                         }

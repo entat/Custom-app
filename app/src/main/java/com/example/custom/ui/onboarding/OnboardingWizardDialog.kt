@@ -20,8 +20,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +39,8 @@ import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitPalette
 
 object OnboardingPrefs {
     private const val PREFS_NAME = "custom_hub_onboarding"
@@ -251,13 +251,7 @@ private fun StepCard(
     content: @Composable () -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (done) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            }
-        ),
+        containerColor = TransitPalette.elevated,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

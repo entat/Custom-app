@@ -1,99 +1,96 @@
 package com.example.custom.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-// Calm, high-contrast Material 3 palettes tuned for long utility screens.
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF2F6FED),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDDE8FF),
-    onPrimaryContainer = Color(0xFF102A63),
-    secondary = Color(0xFF197B74),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD7F3EF),
-    onSecondaryContainer = Color(0xFF0D403C),
-    tertiary = Color(0xFF7C5CC9),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFEAE2FF),
-    onTertiaryContainer = Color(0xFF34245F),
-    background = Color(0xFFF6F7FB),
-    onBackground = Color(0xFF172033),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF172033),
-    surfaceVariant = Color(0xFFEAF0F7),
-    onSurfaceVariant = Color(0xFF536178),
-    outline = Color(0xFFB8C2D2),
-    outlineVariant = Color(0xFFD9E1EC),
-    error = Color(0xFFC43D4B),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDDE1),
-    onErrorContainer = Color(0xFF671923)
+private val TransitLightColors = lightColorScheme(
+    primary = TransitPalette.accent,
+    onPrimary = TransitPalette.white,
+    primaryContainer = TransitPalette.accent,
+    onPrimaryContainer = TransitPalette.white,
+    secondary = TransitPalette.active,
+    onSecondary = TransitPalette.white,
+    secondaryContainer = TransitPalette.elevated,
+    onSecondaryContainer = TransitPalette.ink,
+    tertiary = TransitPalette.accent,
+    onTertiary = TransitPalette.white,
+    tertiaryContainer = TransitPalette.elevated,
+    onTertiaryContainer = TransitPalette.ink,
+    background = TransitPalette.screen,
+    onBackground = TransitPalette.ink,
+    surface = TransitPalette.surface,
+    onSurface = TransitPalette.ink,
+    surfaceVariant = TransitPalette.elevated,
+    onSurfaceVariant = TransitPalette.muted,
+    outline = TransitPalette.line,
+    outlineVariant = TransitPalette.line,
+    error = TransitPalette.warning,
+    onError = TransitPalette.white,
+    errorContainer = TransitPalette.warning,
+    onErrorContainer = TransitPalette.white
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA9C2FF),
-    onPrimary = Color(0xFF0D2557),
-    primaryContainer = Color(0xFF294A8C),
-    onPrimaryContainer = Color(0xFFDDE8FF),
-    secondary = Color(0xFF7FD8CE),
-    onSecondary = Color(0xFF063B37),
-    secondaryContainer = Color(0xFF17544F),
-    onSecondaryContainer = Color(0xFFD7F3EF),
-    tertiary = Color(0xFFCDB8FF),
-    onTertiary = Color(0xFF382465),
-    tertiaryContainer = Color(0xFF4E3980),
-    onTertiaryContainer = Color(0xFFEAE2FF),
-    background = Color(0xFF0C111D),
-    onBackground = Color(0xFFF2F5FA),
-    surface = Color(0xFF151C2C),
-    onSurface = Color(0xFFF2F5FA),
-    surfaceVariant = Color(0xFF222C41),
-    onSurfaceVariant = Color(0xFFC3CEDF),
-    outline = Color(0xFF536178),
-    outlineVariant = Color(0xFF303B50),
-    error = Color(0xFFFF9AA5),
-    onError = Color(0xFF5B111B),
-    errorContainer = Color(0xFF7C2530),
-    onErrorContainer = Color(0xFFFFDDE1)
+private val TransitDarkColors = darkColorScheme(
+    primary = TransitPalette.accent,
+    onPrimary = TransitPalette.white,
+    primaryContainer = TransitPalette.accent,
+    onPrimaryContainer = TransitPalette.white,
+    secondary = TransitPalette.active,
+    onSecondary = TransitPalette.white,
+    secondaryContainer = TransitPalette.elevated,
+    onSecondaryContainer = TransitPalette.ink,
+    tertiary = TransitPalette.accent,
+    onTertiary = TransitPalette.white,
+    tertiaryContainer = TransitPalette.elevated,
+    onTertiaryContainer = TransitPalette.ink,
+    background = TransitPalette.screen,
+    onBackground = TransitPalette.ink,
+    surface = TransitPalette.surface,
+    onSurface = TransitPalette.ink,
+    surfaceVariant = TransitPalette.elevated,
+    onSurfaceVariant = TransitPalette.muted,
+    outline = TransitPalette.line,
+    outlineVariant = TransitPalette.line,
+    error = TransitPalette.warning,
+    onError = TransitPalette.white,
+    errorContainer = TransitPalette.warning,
+    onErrorContainer = TransitPalette.white
 )
 
-private val AppShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+private val TransitShapes = Shapes(
+    extraSmall = TransitShape,
+    small = TransitShape,
+    medium = TransitShape,
+    large = TransitShape,
+    extraLarge = TransitShape
 )
 
 @Composable
 fun CustomHubTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
-
+    val colors = if (darkTheme) TransitDarkColors else TransitLightColors
     MaterialTheme(
-        colorScheme = colorScheme,
-        shapes = AppShapes,
+        colorScheme = colors,
+        shapes = TransitShapes,
+        typography = MaterialTheme.typography.copy(
+            labelSmall = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.2.sp
+            )
+        ),
         content = content
     )
 }

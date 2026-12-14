@@ -53,7 +53,6 @@ internal fun SettingsBackupControls() {
         }
     }
 
-    Text(if (he) "גיבוי הגדרות" else "Settings backup", style = MaterialTheme.typography.titleSmall)
     Text(if (he) "הקובץ כולל כללי אפליקציות, בלי מיקום, הרשאות או נתוני שימוש. בחר איפה לשמור אותו."
         else "Includes app rules, not location, permissions or usage data. Choose where to save it.")
     OutlinedButton(enabled = !busy, onClick = { export.launch("custom-hub-settings.txt") }, modifier = Modifier.fillMaxWidth()) {

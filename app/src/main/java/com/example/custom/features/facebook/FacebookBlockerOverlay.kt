@@ -1,7 +1,6 @@
 package com.example.custom.features.facebook
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +14,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.toColorInt
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
 
@@ -22,7 +22,12 @@ class FacebookBlockerOverlay(private val appContext: Context) {
     private var overlayView: View? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun show(sourceLabel: String, limitMinutes: Int, onDismissToHome: () -> Unit) {
+    fun show(
+        sourceLabel: String,
+        limitMinutes: Int,
+        onDismissToHome: () -> Unit,
+        customSubtitle: String? = null
+    ) {
         if (!Settings.canDrawOverlays(appContext)) return
         mainHandler.post {
             if (overlayView != null) return@post
@@ -33,18 +38,19 @@ class FacebookBlockerOverlay(private val appContext: Context) {
             val container = LinearLayout(appContext).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setBackgroundColor(Color.parseColor("#EE10141C"))
-                setPadding(64, 64, 64, 64)
+                setBackgroundColor(0xFFDCDCDC.toInt())
+                setPadding(32, 32, 32, 32)
                 layoutDirection = if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             }
 
             val card = LinearLayout(appContext).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(56, 56, 56, 56)
+                setPadding(28, 28, 28, 28)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E2430"))
-                    cornerRadius = 48f
+                    setColor("#EBEBEB".toColorInt())
+                    cornerRadius = 2f
+                    setStroke(2, "#18181B".toColorInt())
                 }
             }
 
@@ -52,26 +58,27 @@ class FacebookBlockerOverlay(private val appContext: Context) {
                 text = strings.fbBlockedOverlayTitle
                 textSize = 22f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.WHITE)
+                setTextColor("#111111".toColorInt())
                 gravity = Gravity.CENTER
             }
 
             val subtitle = TextView(appContext).apply {
-                text = strings.fbBlockedOverlayBody(limitMinutes, sourceLabel)
+                text = customSubtitle ?: strings.fbBlockedOverlayBody(limitMinutes, sourceLabel)
                 textSize = 15f
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor("#4B5563".toColorInt())
                 gravity = Gravity.CENTER
                 setPadding(0, 24, 0, 40)
             }
 
             val button = Button(appContext).apply {
                 text = strings.fbReturnHomeBtn
-                setTextColor(Color.WHITE)
+                setTextColor("#FFFFFF".toColorInt())
                 textSize = 15f
-                setPadding(48, 24, 48, 24)
+                setPadding(24, 14, 24, 14)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B82F6"))
-                    cornerRadius = 28f
+                    setColor("#0039A6".toColorInt())
+                    cornerRadius = 2f
+                    setStroke(2, "#18181B".toColorInt())
                 }
                 setOnClickListener {
                     dismiss()

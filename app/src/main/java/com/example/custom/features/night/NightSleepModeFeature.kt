@@ -1,6 +1,7 @@
 package com.example.custom.features.night
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -11,15 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.custom.ui.theme.TransitCard as Card
+import com.example.custom.ui.theme.TransitSwitch as Switch
+import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitShape
 
 object NightSleepModeFeature : FeaturePlugin {
 
@@ -190,6 +195,9 @@ object NightSleepModeFeature : FeaturePlugin {
         var isScanning by remember { mutableStateOf(true) }
         var searchQuery by remember { mutableStateOf("") }
         var filterMode by remember { mutableIntStateOf(0) }
+        var scheduleExpanded by remember { mutableStateOf(true) }
+        var extraOptionsExpanded by remember { mutableStateOf(false) }
+        var appListExpanded by remember { mutableStateOf(false) }
 
         LaunchedEffect(cfg.customAllowedPackages, cfg.customBlockedPackages, strings) {
             isScanning = true
@@ -199,60 +207,71 @@ object NightSleepModeFeature : FeaturePlugin {
             isScanning = false
         }
 
+        val blockedCount = installedApps.count { !it.effectiveAllowed }
+        val allowedCount = installedApps.count { it.effectiveAllowed }
+        val filtered = remember(installedApps, searchQuery, filterMode) {
+            installedApps.filter { app ->
+                val matchesSearch = searchQuery.isBlank() ||
+                    app.label.contains(searchQuery, ignoreCase = true) ||
+                    app.packageName.contains(searchQuery, ignoreCase = true)
+                val matchesFilter = when (filterMode) {
+                    1 -> !app.effectiveAllowed
+                    2 -> app.effectiveAllowed
+                    else -> true
+                }
+                matchesSearch && matchesFilter
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
+            NightSettingsSection(
+                title = strings.nightScheduleSectionTitle,
+                summary = strings.nightWindowTitle(
+                    NightModeConfig.formatMinutes(cfg.startMinutesOfDay),
+                    NightModeConfig.formatMinutes(cfg.endMinutesOfDay)
+                ),
+                expanded = scheduleExpanded,
+                onToggle = { scheduleExpanded = !scheduleExpanded }
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = strings.nightWindowTitle(
-                            NightModeConfig.formatMinutes(cfg.startMinutesOfDay),
-                            NightModeConfig.formatMinutes(cfg.endMinutesOfDay)
-                        ),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = strings.nightWindowDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                val next = (cfg.startMinutesOfDay + 1440 - 15) % 1440
-                                NightModeRepository.update(context) { it.copy(startMinutesOfDay = next) }
-                                NightModeScheduler.scheduleNext(context)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(strings.nightStartMinus15) }
-                        OutlinedButton(
-                            onClick = {
-                                val next = (cfg.startMinutesOfDay + 15) % 1440
-                                NightModeRepository.update(context) { it.copy(startMinutesOfDay = next) }
-                                NightModeScheduler.scheduleNext(context)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(strings.nightStartPlus15) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                val next = (cfg.endMinutesOfDay + 1440 - 15) % 1440
-                                NightModeRepository.update(context) { it.copy(endMinutesOfDay = next) }
-                                NightModeScheduler.scheduleNext(context)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(strings.nightEndMinus15) }
-                        OutlinedButton(
-                            onClick = {
-                                val next = (cfg.endMinutesOfDay + 15) % 1440
-                                NightModeRepository.update(context) { it.copy(endMinutesOfDay = next) }
-                                NightModeScheduler.scheduleNext(context)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(strings.nightEndPlus15) }
-                    }
+                    NightTimeAdjustmentRow(
+                        label = strings.nightStartTimeLabel,
+                        time = NightModeConfig.formatMinutes(cfg.startMinutesOfDay),
+                        minusLabel = strings.nightStartMinus15,
+                        plusLabel = strings.nightStartPlus15,
+                        onMinus = {
+                            val next = (cfg.startMinutesOfDay + 1440 - 15) % 1440
+                            NightModeRepository.update(context) { it.copy(startMinutesOfDay = next) }
+                            NightModeScheduler.scheduleNext(context)
+                        },
+                        onPlus = {
+                            val next = (cfg.startMinutesOfDay + 15) % 1440
+                            NightModeRepository.update(context) { it.copy(startMinutesOfDay = next) }
+                            NightModeScheduler.scheduleNext(context)
+                        }
+                    )
+                    HorizontalDivider()
+                    NightTimeAdjustmentRow(
+                        label = strings.nightEndTimeLabel,
+                        time = NightModeConfig.formatMinutes(cfg.endMinutesOfDay),
+                        minusLabel = strings.nightEndMinus15,
+                        plusLabel = strings.nightEndPlus15,
+                        onMinus = {
+                            val next = (cfg.endMinutesOfDay + 1440 - 15) % 1440
+                            NightModeRepository.update(context) { it.copy(endMinutesOfDay = next) }
+                            NightModeScheduler.scheduleNext(context)
+                        },
+                        onPlus = {
+                            val next = (cfg.endMinutesOfDay + 15) % 1440
+                            NightModeRepository.update(context) { it.copy(endMinutesOfDay = next) }
+                            NightModeScheduler.scheduleNext(context)
+                        }
+                    )
                     if (cfg.startMinutesOfDay != NightModeConfig.DEFAULT_START_MINUTE ||
                         cfg.endMinutesOfDay != NightModeConfig.DEFAULT_END_MINUTE) {
                         OutlinedButton(
@@ -271,9 +290,13 @@ object NightSleepModeFeature : FeaturePlugin {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(strings.nightExtraTitle, style = MaterialTheme.typography.titleSmall)
+            NightSettingsSection(
+                title = strings.nightExtraTitle,
+                summary = strings.nightExtraSummary,
+                expanded = extraOptionsExpanded,
+                onToggle = { extraOptionsExpanded = !extraOptionsExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToggleRow(strings.nightForceStopToggle, cfg.forceStopWithShizuku) { v ->
                         NightModeRepository.update(context) { it.copy(forceStopWithShizuku = v) }
                     }
@@ -300,18 +323,19 @@ object NightSleepModeFeature : FeaturePlugin {
                 }
             }
 
-            val blockedCount = installedApps.count { !it.effectiveAllowed }
-            val allowedCount = installedApps.count { it.effectiveAllowed }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(strings.nightClassifierTitle, style = MaterialTheme.typography.titleSmall)
+            NightSettingsSection(
+                title = strings.nightClassifierTitle,
+                summary = if (isScanning) {
+                    strings.nightScanningApps
+                } else {
+                    strings.nightAppsSummary(blockedCount, allowedCount)
+                },
+                expanded = appListExpanded,
+                onToggle = { appListExpanded = !appListExpanded }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (isScanning) {
-                            strings.nightScanningApps
-                        } else {
-                            strings.nightClassifierCounts(blockedCount, allowedCount)
-                        },
+                        text = strings.nightClassifierCounts(blockedCount, allowedCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -340,20 +364,6 @@ object NightSleepModeFeature : FeaturePlugin {
                             onClick = { filterMode = 2 },
                             label = { Text(strings.nightFilterAllowed(allowedCount)) }
                         )
-                    }
-
-                    val filtered = remember(installedApps, searchQuery, filterMode) {
-                        installedApps.filter { app ->
-                            val matchesSearch = searchQuery.isBlank() ||
-                                app.label.contains(searchQuery, ignoreCase = true) ||
-                                app.packageName.contains(searchQuery, ignoreCase = true)
-                            val matchesFilter = when (filterMode) {
-                                1 -> !app.effectiveAllowed
-                                2 -> app.effectiveAllowed
-                                else -> true
-                            }
-                            matchesSearch && matchesFilter
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -388,6 +398,76 @@ object NightSleepModeFeature : FeaturePlugin {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun NightSettingsSection(
+        title: String,
+        summary: String,
+        expanded: Boolean,
+        onToggle: () -> Unit,
+        content: @Composable () -> Unit
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onToggle)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null
+                    )
+                }
+                if (expanded) {
+                    HorizontalDivider()
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        content()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NightTimeAdjustmentRow(
+        label: String,
+        time: String,
+        minusLabel: String,
+        plusLabel: String,
+        onMinus: () -> Unit,
+        onPlus: () -> Unit
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium)
+                Text(time, style = MaterialTheme.typography.titleMedium)
+            }
+            OutlinedButton(onClick = onMinus) {
+                Text(minusLabel)
+            }
+            OutlinedButton(onClick = onPlus) {
+                Text(plusLabel)
             }
         }
     }
