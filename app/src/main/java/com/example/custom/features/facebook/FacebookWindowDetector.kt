@@ -42,7 +42,12 @@ object FacebookWindowDetector {
                 val root = window.root ?: continue
                 val result = inspectWindowRoot(root, ownPackageName, includeMessengerApp,
                     allowBrowserBlock = window.isActive || window.isFocused)
-                if (result.detected) return result
+                if (MessengerReelLimitRule.shouldInspectWindow(
+                        detected = result.detected,
+                        isMessengerApp = result.packageName in FacebookUrlMatcher.messengerPackages,
+                        isReelFeed = result.isReelFeed
+                    )
+                ) return result
             }
         }
 

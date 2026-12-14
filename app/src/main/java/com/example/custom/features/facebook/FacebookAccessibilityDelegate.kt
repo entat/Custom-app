@@ -67,11 +67,14 @@ class FacebookAccessibilityDelegate(
         )
 
         FacebookUsageRepository.updatePresence(appContext, detection.detected, detection.sourceLabel)
+        val messengerReelLimitEnabled = MessengerReelLimitRule.shouldEnforceLimit(
+            settingEnabled = snapshot.limitMessengerSentReels,
+            dailyLimitReached = snapshot.isLimitReached
+        )
         if (detection.detected && MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = snapshot.isLimitReached,
-                messengerLimitEnabled = snapshot.limitMessengerSentReels,
-                messengerSharedReelActive = messengerSharedReelActive,
-                isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+                messengerReelLimitEnabled = messengerReelLimitEnabled,
+                messengerSharedReelActive = messengerSharedReelActive
             )
         ) {
             enforceBlock(service, detection, snapshot.dailyLimitMinutes)
@@ -122,11 +125,14 @@ class FacebookAccessibilityDelegate(
         }
 
         val updated = FacebookUsageRepository.recordSecondOnFacebook(appContext, detection.sourceLabel)
+        val messengerReelLimitEnabled = MessengerReelLimitRule.shouldEnforceLimit(
+            settingEnabled = updated.limitMessengerSentReels,
+            dailyLimitReached = updated.isLimitReached
+        )
         if (MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = updated.isLimitReached,
-                messengerLimitEnabled = updated.limitMessengerSentReels,
-                messengerSharedReelActive = messengerSharedReelActive,
-                isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+                messengerReelLimitEnabled = messengerReelLimitEnabled,
+                messengerSharedReelActive = messengerSharedReelActive
             )
         ) {
             enforceBlock(service, detection, updated.dailyLimitMinutes)
@@ -143,22 +149,24 @@ class FacebookAccessibilityDelegate(
         eventType: Int,
         nowMs: Long
     ) {
-        if (!snapshot.limitMessengerSentReels) {
+        val reelLimitEnabled = MessengerReelLimitRule.shouldEnforceLimit(
+            settingEnabled = snapshot.limitMessengerSentReels,
+            dailyLimitReached = snapshot.isLimitReached
+        )
+        if (!reelLimitEnabled) {
             lastReelFeed = false
             messengerSharedReelActive = false
             messengerReelBlocked = false
             return
         }
 
-        val openedInMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
         val isAllowedSharedReel = MessengerReelLimitRule.isAllowedSharedReel(
             isReelFeed = detection.isReelFeed,
             linkedRecently = MessengerReelLimitRule.isRecentMessengerLink(
                 nowMs,
                 messengerLinkDetectedMs
             ),
-            alreadyActive = messengerSharedReelActive,
-            isMessengerApp = openedInMessengerApp
+            alreadyActive = messengerSharedReelActive
         )
         if (!isAllowedSharedReel) {
             lastReelFeed = false

@@ -28,41 +28,43 @@ class MessengerReelLimitRuleTest {
     }
 
     @Test
-    fun `daily limit allows one active Reel from Messenger`() {
+    fun `daily limit exception only applies to an active shared Reel`() {
         assertFalse(
             MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = true,
-                messengerLimitEnabled = true,
-                messengerSharedReelActive = true,
-                isMessengerApp = false
+                messengerReelLimitEnabled = true,
+                messengerSharedReelActive = true
             )
         )
         assertTrue(
             MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = true,
-                messengerLimitEnabled = true,
-                messengerSharedReelActive = false,
-                isMessengerApp = false
+                messengerReelLimitEnabled = true,
+                messengerSharedReelActive = false
             )
         )
     }
 
     @Test
-    fun `Messenger stays available after daily limit when shared Reel limit is enabled`() {
-        assertFalse(
-            MessengerReelLimitRule.shouldBlockDailyLimit(
-                isLimitReached = true,
-                messengerLimitEnabled = true,
-                messengerSharedReelActive = false,
-                isMessengerApp = true
+    fun `daily limit turns on Reel restriction even when optional setting is off`() {
+        assertTrue(MessengerReelLimitRule.shouldEnforceLimit(false, true))
+        assertFalse(MessengerReelLimitRule.shouldEnforceLimit(false, false))
+    }
+
+    @Test
+    fun `Messenger Reel windows are inspected when app-wide blocking is disabled`() {
+        assertTrue(
+            MessengerReelLimitRule.shouldInspectWindow(
+                detected = false,
+                isMessengerApp = true,
+                isReelFeed = true
             )
         )
-        assertTrue(
-            MessengerReelLimitRule.shouldBlockDailyLimit(
-                isLimitReached = true,
-                messengerLimitEnabled = false,
-                messengerSharedReelActive = false,
-                isMessengerApp = true
+        assertFalse(
+            MessengerReelLimitRule.shouldInspectWindow(
+                detected = false,
+                isMessengerApp = true,
+                isReelFeed = false
             )
         )
     }
@@ -73,24 +75,21 @@ class MessengerReelLimitRuleTest {
             MessengerReelLimitRule.isAllowedSharedReel(
                 isReelFeed = true,
                 linkedRecently = false,
-                alreadyActive = true,
-                isMessengerApp = false
+                alreadyActive = true
             )
         )
         assertFalse(
             MessengerReelLimitRule.isAllowedSharedReel(
                 isReelFeed = true,
                 linkedRecently = false,
-                alreadyActive = false,
-                isMessengerApp = false
+                alreadyActive = false
             )
         )
-        assertFalse(
+        assertTrue(
             MessengerReelLimitRule.isAllowedSharedReel(
                 isReelFeed = true,
                 linkedRecently = true,
-                alreadyActive = false,
-                isMessengerApp = true
+                alreadyActive = false
             )
         )
     }
