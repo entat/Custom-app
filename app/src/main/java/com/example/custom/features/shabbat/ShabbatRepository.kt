@@ -43,7 +43,7 @@ object ShabbatRepository {
     private const val KEY_LAT = "lat"
     private const val KEY_LON = "lon"
     private const val KEY_LOC_LABEL = "loc_label"
-    private const val KEY_LOC_UPDATED = "loc_updated"
+    private const val KEY_LOC_UPDATED = "location_fix_time"
     private const val KEY_TZEIT_ANGLE = "tzeit_angle"
     private const val KEY_SUNSET_OFFSET = "sunset_offset"
     private const val KEY_ALARM_ENABLED = "alarm_enabled"

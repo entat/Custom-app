@@ -189,9 +189,23 @@ object ShabbatModeFeature : FeaturePlugin {
         val locale = LanguageRepository.effectiveLocale(currentLang)
         val scope = rememberCoroutineScope()
 
+        val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+            while (true) {
+                value = System.currentTimeMillis()
+                kotlinx.coroutines.delay(15_000L)
+            }
+        }
+        val hebrew = LanguageRepository.isHebrew(currentLang)
+        val nextLabel: (ShabbatAction) -> String = { action ->
+            when (action) {
+                ShabbatAction.ENTRY -> if (hebrew) "הפעלת מצב שבת" else "Start Shabbat Mode"
+                ShabbatAction.EXIT -> if (hebrew) "סיום מצב שבת" else "End Shabbat Mode"
+                ShabbatAction.ALARM -> if (hebrew) "שעון מעורר" else "Wake-up alarm"
+            }
+        }
         val window = if (cfg.latitude != null && cfg.longitude != null) {
             SolarZmanimCalculator.getCurrentOrNextShabbatWindow(
-                nowMillis = System.currentTimeMillis(),
+                nowMillis = now,
                 latitude = cfg.latitude!!,
                 longitude = cfg.longitude!!,
                 tzeitAngle = cfg.tzeitAngle,
@@ -219,6 +233,25 @@ object ShabbatModeFeature : FeaturePlugin {
                         },
                         style = MaterialTheme.typography.titleMedium
                     )
+                    if (cfg.latitude != null) {
+                        val fixTime = validLocationFixTime(cfg.locationUpdatedAtMillis, now)
+                        val fixText = if (fixTime == 0L) {
+                            if (hebrew) "זמן מדידת המיקום לא ידוע" else "Location fix time unknown"
+                        } else {
+                            val age = (now - fixTime) / 60_000
+                            val date = formatDateTime(fixTime, locale)
+                            if (hebrew) "מיקום נמדד: $date (לפני $age דקות)" else "Location fix: $date ($age min ago)"
+                        }
+                        Text(fixText, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (cfg.enabled && window != null) {
+                        nextShabbatAction(window, cfg.alarmEnabled, now)?.let { (action, time) ->
+                            val label = nextLabel(action)
+                            val whenText = formatDateTime(time, locale)
+                            Text(if (hebrew) "הפעולה הבאה לפי התכנון: $label, $whenText"
+                                else "Next planned action: $label, $whenText", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                     if (window != null) {
                         Text(
                             text = strings.shabbatEntryTime(formatDateTime(window.entryTimeMillis, locale)),

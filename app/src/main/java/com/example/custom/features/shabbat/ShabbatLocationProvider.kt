@@ -36,11 +36,13 @@ object ShabbatLocationProvider {
 
             val label = resolveCityLabel(context, location.latitude, location.longitude)
             ShabbatRepository.update(context) { cfg ->
+                val observedAt = validLocationFixTime(location.time, System.currentTimeMillis())
+                if (cfg.locationUpdatedAtMillis > observedAt) return@update cfg
                 cfg.copy(
                     latitude = location.latitude,
                     longitude = location.longitude,
                     locationLabel = label,
-                    locationUpdatedAtMillis = System.currentTimeMillis()
+                    locationUpdatedAtMillis = observedAt
                 )
             }
             ResolvedLocation(location.latitude, location.longitude, label)
