@@ -19,12 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +38,11 @@ import com.example.custom.core.system.ShizukuHelper
 import com.example.custom.core.system.ShizukuStatus
 import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitPalette
+import com.example.custom.ui.theme.TransitButton as Button
+import com.example.custom.ui.theme.TransitOutlinedButton as OutlinedButton
+import com.example.custom.ui.theme.TransitTextButton as TextButton
+import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.transitBevelBorder
 
 object OnboardingPrefs {
     private const val PREFS_NAME = "custom_hub_onboarding"
@@ -94,6 +96,12 @@ fun OnboardingWizardDialog(
 
     AlertDialog(
         onDismissRequest = onDismissSessionOnly,
+        modifier = Modifier.transitBevelBorder(),
+        shape = TransitShape,
+        containerColor = TransitPalette.surface,
+        titleContentColor = TransitPalette.ink,
+        textContentColor = TransitPalette.ink,
+        tonalElevation = 0.dp,
         title = {
             Column {
                 Text(

@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,6 +41,9 @@ import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitSwitch as Switch
 import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.TransitButton as Button
+import com.example.custom.ui.theme.TransitOutlinedButton as OutlinedButton
+import com.example.custom.ui.theme.transitBevelBorder
 
 object ShabbatModeFeature : FeaturePlugin {
 
@@ -308,6 +309,7 @@ object ShabbatModeFeature : FeaturePlugin {
                     Text(strings.shabbatTzeitMethodTitle, style = MaterialTheme.typography.titleSmall)
                     TzeitAngle.entries.forEach { angle ->
                         FilterChip(
+                            modifier = Modifier.transitBevelBorder(),
                             selected = cfg.tzeitAngle == angle,
                             onClick = {
                                 ShabbatRepository.update(context) { it.copy(tzeitAngle = angle) }

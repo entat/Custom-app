@@ -12,11 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +35,9 @@ import org.json.JSONException
 import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.TransitButton as Button
+import com.example.custom.ui.theme.TransitOutlinedButton as OutlinedButton
+import com.example.custom.ui.theme.TransitIconButton as IconButton
 
 private data class FeatureIdeaLabels(
     val title: String,

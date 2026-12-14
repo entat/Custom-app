@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -156,7 +157,9 @@ object FacebookLimiterFeature : FeaturePlugin {
                     Spacer(modifier = Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        color = TransitPalette.accent,
+                        trackColor = TransitPalette.elevated
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -187,7 +190,14 @@ object FacebookLimiterFeature : FeaturePlugin {
                             FacebookUsageRepository.setDailyLimitMinutes(context, it.roundToInt())
                         },
                         valueRange = minLimit.toFloat()..maxLimit.toFloat(),
-                        steps = maxLimit - minLimit - 1
+                        steps = maxLimit - minLimit - 1,
+                        colors = SliderDefaults.colors(
+                            thumbColor = TransitPalette.accent,
+                            activeTrackColor = TransitPalette.accent,
+                            inactiveTrackColor = TransitPalette.elevated,
+                            activeTickColor = TransitPalette.white,
+                            inactiveTickColor = TransitPalette.line
+                        )
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),

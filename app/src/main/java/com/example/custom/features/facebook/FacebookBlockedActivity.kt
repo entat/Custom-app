@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassDisabled
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +29,7 @@ import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.ui.theme.CustomHubTheme
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.TransitButton as Button
 
 class FacebookBlockedActivity : ComponentActivity() {
 

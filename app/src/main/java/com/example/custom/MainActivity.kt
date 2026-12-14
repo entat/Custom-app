@@ -24,12 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Extension
@@ -41,20 +40,14 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -84,7 +77,6 @@ import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.core.i18n.LocalAppStrings
 import com.example.custom.core.plugin.FeaturePlugin
-import com.example.custom.core.plugin.FeatureCategory
 import com.example.custom.core.plugin.FeatureRegistry
 import com.example.custom.core.plugin.FeatureUiState
 import com.example.custom.core.system.AppUpdateChecker
@@ -99,10 +91,18 @@ import com.example.custom.ui.onboarding.OnboardingWizardDialog
 import com.example.custom.ui.theme.CustomHubTheme
 import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitCard as ElevatedCard
-import com.example.custom.ui.theme.TransitIndexTab
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitSwitch as Switch
 import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.TransitButton as Button
+import com.example.custom.ui.theme.TransitOutlinedButton as OutlinedButton
+import com.example.custom.ui.theme.TransitTextButton as TextButton
+import com.example.custom.ui.theme.TransitRadioButton as RadioButton
+import com.example.custom.ui.theme.TransitIconButton as IconButton
+import com.example.custom.ui.theme.TransitLineTab
+import com.example.custom.ui.theme.TransitStatusBadge
+import com.example.custom.ui.theme.transitBottomRule
+import com.example.custom.ui.theme.transitBevelBorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -182,6 +182,12 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
             ?.let { File(it) }?.takeIf { it.isFile }
         AlertDialog(
             onDismissRequest = { if (!downloading) updateInfo = null },
+            modifier = Modifier.transitBevelBorder(),
+            shape = TransitShape,
+            containerColor = TransitPalette.surface,
+            titleContentColor = TransitPalette.ink,
+            textContentColor = TransitPalette.ink,
+            tonalElevation = 0.dp,
             title = { Text(strings.updateAvailableTitle, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
@@ -326,12 +332,37 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                modifier = Modifier.transitBottomRule(),
                 title = {
-                    Text(
-                        text = selectedPlugin?.localizedTitle(strings) ?: strings.appName,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    if (selectedPlugin == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                modifier = Modifier.transitBevelBorder(),
+                                shape = TransitShape,
+                                color = TransitPalette.elevated
+                            ) {
+                                Text(
+                                    text = "#101",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TransitPalette.accent
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = strings.appName,
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = TransitPalette.ink
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = selectedPlugin.localizedTitle(strings),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
@@ -425,6 +456,12 @@ private fun AppSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.transitBevelBorder(),
+        shape = TransitShape,
+        containerColor = TransitPalette.surface,
+        titleContentColor = TransitPalette.ink,
+        textContentColor = TransitPalette.ink,
+        tonalElevation = 0.dp,
         icon = {
             Surface(
                 shape = TransitShape,
@@ -579,11 +616,6 @@ private fun DashboardScreen(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
-    var selectedCategory by rememberSaveable { mutableStateOf<FeatureCategory?>(null) }
-    val visiblePlugins = remember(selectedCategory) {
-        FeatureRegistry.plugins.filter { selectedCategory == null || it.metadata.category == selectedCategory }
-    }
-
     val needsRuntimePerms = remember(resumeTrigger) {
         !PermissionHelper.hasLocationPermission(context) ||
             !PermissionHelper.hasNotificationPermission(context)
@@ -599,33 +631,6 @@ private fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item(key = "index_tabs") {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = if (LanguageRepository.isHebrew()) "INDEX / CUSTOM HUB" else "INDEX / CUSTOM HUB",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TransitPalette.muted
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    TransitIndexTab(
-                        label = if (LanguageRepository.isHebrew()) "00 / הכל" else "00 / ALL",
-                        selected = selectedCategory == null,
-                        onClick = { selectedCategory = null }
-                    )
-                    FeatureCategory.entries.forEachIndexed { index, category ->
-                        TransitIndexTab(
-                            label = "${(index + 1).toString().padStart(2, '0')} / ${strings.categoryTitle(category)}",
-                            selected = selectedCategory == category,
-                            onClick = { selectedCategory = category }
-                        )
-                    }
-                }
-            }
-        }
-
         if (needsRuntimePerms || needsBackgroundLoc) {
             item(key = "permissions_banner") {
                 Card(containerColor = TransitPalette.elevated) {
@@ -667,8 +672,21 @@ private fun DashboardScreen(
             }
         }
 
-        items(visiblePlugins, key = { it.metadata.id }) { plugin ->
-            FeatureSummaryCard(plugin = plugin, onClick = { onFeatureClick(plugin) })
+        itemsIndexed(FeatureRegistry.plugins, key = { _, plugin -> plugin.metadata.id }) { index, plugin ->
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TransitLineTab(
+                        label = "${strings.categoryTitle(plugin.metadata.category)}  LINE ${(index + 1).toString().padStart(2, '0')}"
+                    )
+                }
+                FeatureSummaryCard(
+                    plugin = plugin,
+                    onClick = { onFeatureClick(plugin) }
+                )
+            }
         }
     }
 }
@@ -707,9 +725,10 @@ private fun FeatureSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = TransitShape,
-                    color = if (uiState.isEnabled) TransitPalette.accent else TransitPalette.elevated,
-                    modifier = Modifier.size(42.dp)
+                    shape = CircleShape,
+                    color = featureBadgeColor(plugin, uiState.isEnabled),
+                    modifier = Modifier
+                        .size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (plugin.metadata.id == "facebook_limiter") {
@@ -739,12 +758,17 @@ private fun FeatureSummaryCard(
                     Text(
                         text = strings.categoryTitle(plugin.metadata.category),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = TransitPalette.muted
                     )
                 }
 
                 // Info toggle button
-                IconButton(onClick = { showInfo = !showInfo }) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable { showInfo = !showInfo },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
                         contentDescription = "Info",
@@ -753,13 +777,17 @@ private fun FeatureSummaryCard(
                     )
                 }
 
-                if (plugin.allowsInAppToggle) {
-                    Switch(
-                        checked = uiState.isEnabled,
-                        enabled = uiState.missingRequiredCount == 0,
-                        onCheckedChange = { plugin.setEnabled(context, it) }
-                    )
-                }
+                Switch(
+                    checked = plugin.allowsInAppToggle &&
+                        uiState.isEnabled &&
+                        uiState.missingRequiredCount == 0,
+                    enabled = plugin.allowsInAppToggle && uiState.missingRequiredCount == 0,
+                    onCheckedChange = if (plugin.allowsInAppToggle) {
+                        { enabled -> plugin.setEnabled(context, enabled) }
+                    } else {
+                        null
+                    }
+                )
             }
 
             // Subtitle and summary shown ONLY when info button is clicked
@@ -785,39 +813,42 @@ private fun FeatureSummaryCard(
             }
 
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AssistChip(
-                    onClick = onClick,
-                    shape = TransitShape,
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = if (uiState.isEnabled) TransitPalette.active else TransitPalette.elevated,
-                        labelColor = if (uiState.isEnabled) TransitPalette.white else TransitPalette.ink
-                    ),
-                    label = { Text(uiState.statusBadge.ifBlank { strings.activeDefaultBadge }) }
-                )
                 if (uiState.missingRequiredCount > 0) {
-                    AssistChip(
-                        onClick = onClick,
-                        shape = TransitShape,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = TransitPalette.warning,
-                            labelColor = TransitPalette.white
-                        ),
-                        label = { Text(strings.missingRequirements(uiState.missingRequiredCount)) }
+                    TransitStatusBadge(
+                        label = strings.missingRequirements(uiState.missingRequiredCount),
+                        tone = TransitPalette.warning,
+                        icon = Icons.Rounded.WarningAmber,
+                        onClick = onClick
                     )
                 }
+                TransitStatusBadge(
+                    label = uiState.statusBadge.ifBlank { strings.activeDefaultBadge },
+                    tone = when {
+                        uiState.missingRequiredCount > 0 -> TransitPalette.accent
+                        uiState.isEnabled -> TransitPalette.active
+                        else -> TransitPalette.muted
+                    },
+                    icon = when {
+                        uiState.missingRequiredCount > 0 -> Icons.AutoMirrored.Rounded.ArrowBack
+                        uiState.isEnabled -> Icons.Rounded.Check
+                        else -> null
+                    },
+                    onClick = onClick
+                )
             }
         }
     }
+}
+
+private fun featureBadgeColor(plugin: FeaturePlugin, enabled: Boolean) = when {
+    !enabled -> TransitPalette.elevated
+    plugin.metadata.id == "facebook_limiter" -> TransitPalette.warning
+    plugin.metadata.id == "shabbat_mode" -> TransitPalette.active
+    else -> TransitPalette.accent
 }
 
 @Composable
@@ -868,13 +899,17 @@ private fun FeatureDetailScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                if (plugin.allowsInAppToggle) {
-                    Switch(
-                        checked = uiState.isEnabled,
-                        enabled = uiState.missingRequiredCount == 0,
-                        onCheckedChange = { plugin.setEnabled(context, it) }
-                    )
-                }
+                Switch(
+                    checked = plugin.allowsInAppToggle &&
+                        uiState.isEnabled &&
+                        uiState.missingRequiredCount == 0,
+                    enabled = plugin.allowsInAppToggle && uiState.missingRequiredCount == 0,
+                    onCheckedChange = if (plugin.allowsInAppToggle) {
+                        { enabled -> plugin.setEnabled(context, enabled) }
+                    } else {
+                        null
+                    }
+                )
             }
         }
 

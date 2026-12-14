@@ -14,12 +14,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +55,9 @@ import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitSwitch as Switch
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitShape
+import com.example.custom.ui.theme.TransitButton as Button
+import com.example.custom.ui.theme.TransitOutlinedButton as OutlinedButton
+import com.example.custom.ui.theme.transitBevelBorder
 
 object NightSleepModeFeature : FeaturePlugin {
 
@@ -350,16 +351,19 @@ object NightSleepModeFeature : FeaturePlugin {
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
+                            modifier = Modifier.transitBevelBorder(),
                             selected = filterMode == 0,
                             onClick = { filterMode = 0 },
                             label = { Text(strings.nightFilterAll(installedApps.size)) }
                         )
                         FilterChip(
+                            modifier = Modifier.transitBevelBorder(),
                             selected = filterMode == 1,
                             onClick = { filterMode = 1 },
                             label = { Text(strings.nightFilterBlocked(blockedCount)) }
                         )
                         FilterChip(
+                            modifier = Modifier.transitBevelBorder(),
                             selected = filterMode == 2,
                             onClick = { filterMode = 2 },
                             label = { Text(strings.nightFilterAllowed(allowedCount)) }
