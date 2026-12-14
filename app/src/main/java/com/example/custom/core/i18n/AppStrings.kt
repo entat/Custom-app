@@ -47,6 +47,7 @@ data class AppStrings(
     // Update Checker
     val updateAvailableTitle: String,
     val updateAvailableBody: (String) -> String,
+    val updateDownloadedBody: (String) -> String,
     val downloadUpdateBtn: String,
     val updateDownloading: String,
     val updateInstall: String,
@@ -305,6 +306,7 @@ data class AppStrings(
 
             updateAvailableTitle = "עדכון חדש זמין!",
             updateAvailableBody = { version -> "גרסה חדשה ($version) זמינה להורדה מ-GitHub עם שיפורים ופיצ'רים חדשים." },
+            updateDownloadedBody = { version -> "גרסה $version הורדה אוטומטית ומוכנה להתקנה. Android יבקש ממך לאשר את ההתקנה." },
             downloadUpdateBtn = "הורד עדכון (APK)",
             updateDownloading = "מוריד…",
             updateInstall = "התקן עדכון",
@@ -567,6 +569,7 @@ data class AppStrings(
 
             updateAvailableTitle = "New Update Available!",
             updateAvailableBody = { version -> "A new version ($version) is available on GitHub with improvements and new features." },
+            updateDownloadedBody = { version -> "Version $version was downloaded automatically and is ready to install. Android will ask you to confirm installation." },
             downloadUpdateBtn = "Download Update (APK)",
             updateDownloading = "Downloading…",
             updateInstall = "Install update",

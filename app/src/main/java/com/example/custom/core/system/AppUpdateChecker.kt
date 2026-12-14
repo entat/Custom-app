@@ -15,10 +15,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.io.IOException
+import java.security.MessageDigest
 
 data class GitHubReleaseInfo(
     val tagName: String,
@@ -140,6 +141,21 @@ object AppUpdateChecker {
             context.packageManager.canRequestPackageInstalls()
     }
 
+    suspend fun findDownloadedUpdate(context: Context, release: GitHubReleaseInfo): File? =
+        withContext(Dispatchers.IO) {
+            val file = cachedUpdateFile(context, release.tagName)
+            if (!file.isFile) return@withContext null
+            try {
+                validateApk(context, file)
+                file
+            } catch (invalid: IOException) {
+                if (!file.delete() && file.exists()) {
+                    throw IOException("Could not remove invalid cached update", invalid)
+                }
+                null
+            }
+        }
+
     fun createInstallPermissionIntent(context: Context): Intent {
         return Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -147,11 +163,25 @@ object AppUpdateChecker {
         )
     }
 
-    // Only the active screen initiates a download or opens the Android installer.
+    // Android requires the user to confirm installation in its package installer.
     suspend fun downloadUpdate(context: Context, release: GitHubReleaseInfo): File =
         withContext(Dispatchers.IO) {
             require(isTrustedApkUrl(release.apkDownloadUrl))
-            val directory = File(context.cacheDir, "app-updates").apply { mkdirs() }
+            val directory = File(context.cacheDir, "app-updates")
+            if (!directory.isDirectory && !directory.mkdirs()) {
+                throw IOException("Could not create update cache")
+            }
+            val cachedFile = cachedUpdateFile(context, release.tagName)
+            if (cachedFile.isFile) {
+                try {
+                    validateApk(context, cachedFile)
+                    return@withContext cachedFile
+                } catch (invalid: IOException) {
+                    if (!cachedFile.delete() && cachedFile.exists()) {
+                        throw IOException("Could not replace invalid cached update", invalid)
+                    }
+                }
+            }
             directory.listFiles()?.filter { it.isFile &&
                 System.currentTimeMillis() - it.lastModified() > 2L * 24 * 60 * 60 * 1000
             }?.forEach { it.delete() }
@@ -206,12 +236,28 @@ object AppUpdateChecker {
                 }
                 if (!downloaded) throw IOException("Download did not finish")
                 validateApk(context, file)
+                if (!file.renameTo(cachedFile)) {
+                    if (cachedFile.isFile) {
+                        validateApk(context, cachedFile)
+                        file.delete()
+                        valid = true
+                        return@withContext cachedFile
+                    }
+                    throw IOException("Could not save downloaded update")
+                }
                 valid = true
-                file
+                cachedFile
             } finally {
                 if (!valid) file.delete()
             }
         }
+
+    private fun cachedUpdateFile(context: Context, tagName: String): File {
+        val tagHash = MessageDigest.getInstance("SHA-256")
+            .digest(tagName.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+        return File(File(context.cacheDir, "app-updates"), "update-$tagHash.apk")
+    }
 
     @Suppress("DEPRECATION")
     private fun validateApk(context: Context, file: File) {

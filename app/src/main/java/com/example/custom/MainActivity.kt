@@ -162,7 +162,15 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
     var updateFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(updateOpenRequest) {
-        if (!downloading) updateInfo = AppUpdateChecker.checkForUpdate(context)
+        if (!downloading) {
+            val release = AppUpdateChecker.checkForUpdate(context)
+            updateInfo = release
+            if (release != null) {
+                val cachedFile = AppUpdateChecker.findDownloadedUpdate(context, release)
+                downloadedPath = cachedFile?.path
+                downloadedTag = cachedFile?.let { release.tagName }
+            }
+        }
     }
 
     updateInfo?.let { release ->
@@ -172,7 +180,13 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
             onDismissRequest = { if (!downloading) updateInfo = null },
             title = { Text(strings.updateAvailableTitle, fontWeight = FontWeight.Bold) },
             text = {
-                Text(if (updateFailed) strings.updateFailed else strings.updateAvailableBody(release.tagName))
+                Text(
+                    when {
+                        updateFailed -> strings.updateFailed
+                        readyFile != null -> strings.updateDownloadedBody(release.tagName)
+                        else -> strings.updateAvailableBody(release.tagName)
+                    }
+                )
             },
             confirmButton = {
                 Button(enabled = !downloading, onClick = {

@@ -39,6 +39,10 @@ Automatically turns battery-saving mode on at Friday sunset (*Shkia*) and restor
 - **First-launch guided popup (`OnboardingWizardDialog`)**: Walks through permissions (Location, Background Location, Notifications, Exact Alarms), Accessibility + Display Over Other Apps, and Shizuku setup with live status indicators and 1-tap actions.
 - **Language switcher**: Switch between **Hebrew (RTL)** and **English (LTR)** directly from the app's Settings dialog.
 
+### 5. Automatic App Updates
+- Checks GitHub Releases in the background every 12 hours and automatically downloads newer APKs after verifying the package, version, and signing certificate.
+- Notifies you when an update is ready; Android requires your confirmation to install it.
+
 ## Building & Testing
 
 ```bash

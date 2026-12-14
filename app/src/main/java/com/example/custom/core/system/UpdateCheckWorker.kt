@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
@@ -23,8 +24,7 @@ import com.example.custom.core.notifications.NotificationHelper
 import java.util.concurrent.TimeUnit
 
 /**
- * Checks GitHub Releases periodically so users can discover a new APK without
- * opening the app or visiting the release page in a browser.
+ * Checks GitHub Releases periodically and downloads verified APK updates in the background.
  */
 class UpdateCheckWorker(
     appContext: Context,
@@ -33,10 +33,18 @@ class UpdateCheckWorker(
 
     override suspend fun doWork(): Result {
         runCatching { NotificationHelper.ensureChannels(applicationContext) }
-        val update = runCatching { AppUpdateChecker.checkForUpdate(applicationContext) }.getOrNull()
-        if (update != null && canPostNotifications()) {
-            showUpdateNotification(update)
+            .onFailure { Log.e(TAG, "Failed to prepare update notifications", it) }
+        val update = AppUpdateChecker.checkForUpdate(applicationContext)
+        if (update == null) return Result.success()
+        try {
+            AppUpdateChecker.downloadUpdate(applicationContext, update)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.e(TAG, "Background update download failed", failure)
+            return Result.retry()
         }
+        if (canPostNotifications()) showUpdateNotification(update)
         return Result.success()
     }
 
@@ -50,6 +58,7 @@ class UpdateCheckWorker(
 
     private fun showUpdateNotification(update: GitHubReleaseInfo) {
         runCatching { LanguageRepository.load(applicationContext) }
+            .onFailure { Log.w(TAG, "Failed to load language preferences", it) }
         val strings = AppStrings.forLanguage(LanguageRepository.language.value)
         val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
             action = ACTION_SHOW_UPDATE
@@ -68,8 +77,8 @@ class UpdateCheckWorker(
         )
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(strings.updateAvailableTitle)
-            .setContentText(strings.updateAvailableBody(update.tagName))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(strings.updateAvailableBody(update.tagName)))
+            .setContentText(strings.updateDownloadedBody(update.tagName))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(strings.updateDownloadedBody(update.tagName)))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setAutoCancel(true)
@@ -82,6 +91,7 @@ class UpdateCheckWorker(
     }
 
     companion object {
+        private const val TAG = "UpdateCheckWorker"
         private const val WORK_NAME = "custom_hub_update_check"
         internal const val ACTION_SHOW_UPDATE = "com.example.custom.action.SHOW_UPDATE"
         private const val REQUEST_OPEN_UPDATE = 3101
