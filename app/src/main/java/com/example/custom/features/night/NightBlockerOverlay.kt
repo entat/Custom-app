@@ -13,18 +13,22 @@ import com.example.custom.core.i18n.LanguageRepository
 
 /** Blocks one verified app window without launching an Activity or taking system input focus. */
 internal class NightBlockerOverlay {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var expiry: Runnable? = null
+    private var lastDeadline: Long? = null
     private var view: LinearLayout? = null
     private var manager: WindowManager? = null
     private var lastBounds: Rect? = null
     private var lastText: String? = null
 
     fun show(service: AccessibilityService, bounds: Rect, label: String, reason: String, end: String,
-             testing: Boolean, onRelease: () -> Unit) {
+             testDeadline: Long?, onRelease: () -> Unit) {
         val strings = AppStrings.forContext(service)
-        val message = if (testing) strings.nightTestStatus else strings.nightOverlayBody(label, reason, end)
-        if (view != null && lastBounds == bounds && lastText == message) return
+        val message = if (testDeadline != null) strings.nightTestStatus else strings.nightOverlayBody(label, reason, end)
+        if (view != null && lastBounds == bounds && lastText == message && lastDeadline == testDeadline) return
         val originalBounds = Rect(bounds)
         dismiss()
+        if (view != null) return
         val wm = service.getSystemService(WindowManager::class.java) ?: return
         val content = LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
@@ -71,19 +75,39 @@ internal class NightBlockerOverlay {
             y = clipped.top - frame.top
             title = "Custom Hub Night Mode"
         }
+        if (testDeadline != null) {
+            val remaining = testDeadline - android.os.SystemClock.elapsedRealtime()
+            if (remaining <= 0L) return
+            val cleanup = Runnable { dismiss() }
+            if (!handler.postDelayed(cleanup, remaining)) return
+            expiry = cleanup
+        }
+        manager = wm
+        view = content
         try {
             wm.addView(content, params)
-            view = content
-            manager = wm
             lastBounds = originalBounds
             lastText = message
+            lastDeadline = testDeadline
         } catch (_: RuntimeException) {
-            // Fail open. Never launch a replacement screen if the overlay cannot be attached.
+            dismiss() // Never launch a fallback Activity.
         }
     }
 
     fun dismiss() {
-        view?.let { runCatching { manager?.removeViewImmediate(it) } }
+        val current = view
+        if (current != null &&
+            runCatching { manager?.removeViewImmediate(current) }.isFailure && current.isAttachedToWindow) {
+            // Keep the reference for another removal attempt; never attach a second overlay.
+            expiry?.let(handler::removeCallbacks)
+            val retry = Runnable { dismiss() }
+            expiry = retry
+            handler.postDelayed(retry, 250L)
+            return
+        }
+        expiry?.let(handler::removeCallbacks)
+        expiry = null
+        lastDeadline = null
         view = null
         manager = null
         lastBounds = null

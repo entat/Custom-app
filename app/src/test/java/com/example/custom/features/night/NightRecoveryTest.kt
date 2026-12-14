@@ -2,6 +2,8 @@ package com.example.custom.features.night
 
 import java.util.Calendar
 import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +21,21 @@ class NightRecoveryTest {
         assertFalse(mode.shouldRunScheduled(noon.timeInMillis, noon))
         assertFalse(mode.shouldEnforce(noon.timeInMillis, noon, 120_000L))
         assertFalse(mode.copy(enabled = false).shouldEnforce(noon.timeInMillis, noon, 1L))
+    }
+
+    @Test fun secondTapCannotExtendTestAndTestDoesNotCrossTheScheduleBoundary() {
+        val duration = 120_000L
+        assertTrue(canStartNightTest(true, false, false, duration + 1, duration))
+        assertFalse(canStartNightTest(true, true, false, duration + 1, duration))
+        assertFalse(canStartNightTest(true, false, true, duration + 1, duration))
+        assertFalse(canStartNightTest(true, false, false, duration, duration))
+        assertFalse(canStartNightTest(false, false, false, duration + 1, duration))
+    }
+
+    @Test fun ambiguousOrMissingFocusFailsOpen() {
+        assertNull(NightBlockPolicy.singleFocusedWindow(listOf(false, false)) { it })
+        assertNull(NightBlockPolicy.singleFocusedWindow(listOf(true, true)) { it })
+        assertEquals(true, NightBlockPolicy.singleFocusedWindow(listOf(false, true)) { it })
     }
 
     @Test fun releaseSuppressesEnforcementUntilTheNightEnds() {

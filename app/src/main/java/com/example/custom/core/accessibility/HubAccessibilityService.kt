@@ -29,6 +29,7 @@ class HubAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         _isRunning.value = true
+        delegates.forEach { it.onDestroy() }
         delegates = FeatureRegistry.createAccessibilityDelegates(applicationContext)
         delegates.forEach { it.onServiceConnected(this) }
         startTicker()
@@ -46,6 +47,7 @@ class HubAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         tickerJob?.cancel()
+        delegates.forEach { it.onInterrupt() }
     }
 
     override fun onDestroy() {

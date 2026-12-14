@@ -15,6 +15,21 @@ class NightAccessibilityDelegate(private val appContext: Context) : Accessibilit
     override val featureId = NightSleepModeFeature.FEATURE_ID
     private val overlay = NightBlockerOverlay()
     private var lastScanMillis = 0L
+    private var screenReceiverRegistered = false
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: android.content.Intent) {
+            if (intent.action == android.content.Intent.ACTION_SCREEN_OFF) onInterrupt()
+        }
+    }
+
+    override fun onServiceConnected(service: AccessibilityService) {
+        if (!screenReceiverRegistered) {
+            androidx.core.content.ContextCompat.registerReceiver(appContext, screenOff,
+                android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            screenReceiverRegistered = true
+        }
+    }
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
         val now = SystemClock.elapsedRealtime()
@@ -31,7 +46,7 @@ class NightAccessibilityDelegate(private val appContext: Context) : Accessibilit
 
         // Do not scan or enforce against background apps, notification windows, or third-party overlays.
         val windows = runCatching { service.windows }.getOrNull().orEmpty()
-        val focused = windows.firstOrNull { it.isFocused } ?: return overlay.dismiss()
+        val focused = NightBlockPolicy.singleFocusedWindow(windows) { it.isFocused } ?: return overlay.dismiss()
         if (!NightBlockPolicy.isEligibleWindow(focused.type == AccessibilityWindowInfo.TYPE_APPLICATION, focused.isFocused)) {
             return overlay.dismiss()
         }
@@ -56,8 +71,11 @@ class NightAccessibilityDelegate(private val appContext: Context) : Accessibilit
         if (cfg.lastBlockedLabel != appLabel) {
             NightModeRepository.update(appContext) { it.copy(lastBlockedLabel = appLabel) }
         }
-        val test = cfg.isTesting(android.os.SystemClock.elapsedRealtime())
-        overlay.show(service, bounds, appLabel, reason, NightModeConfig.formatMinutes(cfg.endMinutesOfDay), test) {
+        val latest = NightModeRepository.load(appContext)
+        val elapsed = SystemClock.elapsedRealtime()
+        val deadline = if (latest.isTesting(elapsed)) latest.testUntilElapsedMillis else null
+        if (deadline == null && !latest.shouldRunScheduled()) return overlay.dismiss()
+        overlay.show(service, bounds, appLabel, reason, NightModeConfig.formatMinutes(latest.endMinutesOfDay), deadline) {
             // Save the release before removing the UI, so a new event cannot reapply it.
             NightModeRepository.release(appContext)
             overlay.dismiss()
@@ -65,10 +83,24 @@ class NightAccessibilityDelegate(private val appContext: Context) : Accessibilit
         }
     }
 
-    override fun onDestroy() = overlay.dismiss()
+    override fun onInterrupt() {
+        overlay.dismiss()
+        NightModeRepository.cancelTest(appContext)
+    }
+
+    override fun onDestroy() {
+        if (screenReceiverRegistered) {
+            appContext.unregisterReceiver(screenOff)
+            screenReceiverRegistered = false
+        }
+        onInterrupt()
+    }
 }
 
 internal object NightBlockPolicy {
+    fun <T> singleFocusedWindow(windows: List<T>, isFocused: (T) -> Boolean): T? =
+        windows.singleOrNull(isFocused)
+
     fun isEligibleWindow(isAppWindow: Boolean, isFocused: Boolean) = isAppWindow && isFocused
     fun canTarget(isLaunchable: Boolean) = isLaunchable
 }

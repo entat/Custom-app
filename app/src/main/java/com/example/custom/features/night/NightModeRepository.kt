@@ -128,8 +128,19 @@ object NightModeRepository {
 
     @Synchronized
     fun startTest(context: Context) {
-        if (!load(context).enabled) return
-        testUntilElapsedMillis = android.os.SystemClock.elapsedRealtime() + TEST_DURATION_MS
+        val config = load(context)
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val now = System.currentTimeMillis()
+        val remaining = NightModeScheduler.nextOccurrenceMillis(now, config.startMinutesOfDay) - now
+        if (!canStartNightTest(config.enabled, config.isTesting(elapsed), config.shouldRunScheduled(), remaining, TEST_DURATION_MS)) return
+        testUntilElapsedMillis = elapsed + TEST_DURATION_MS
+        load(context)
+    }
+
+    @Synchronized
+    fun cancelTest(context: Context) {
+        if (testUntilElapsedMillis == 0L) return
+        testUntilElapsedMillis = 0L
         load(context)
     }
 
@@ -163,3 +174,7 @@ object NightModeRepository {
         }
     }
 }
+
+internal fun canStartNightTest(enabled: Boolean, alreadyTesting: Boolean, scheduledNow: Boolean,
+    untilScheduleStart: Long, duration: Long): Boolean =
+    enabled && !alreadyTesting && !scheduledNow && untilScheduleStart > duration

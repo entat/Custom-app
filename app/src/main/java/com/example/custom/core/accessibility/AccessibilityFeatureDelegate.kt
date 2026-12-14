@@ -16,5 +16,7 @@ interface AccessibilityFeatureDelegate {
 
     fun onScreenTick(service: AccessibilityService) {}
 
+    fun onInterrupt() {}
+
     fun onDestroy() {}
 }
