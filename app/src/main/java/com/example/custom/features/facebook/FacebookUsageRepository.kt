@@ -13,7 +13,6 @@ data class FacebookUsageSnapshot(
     val usedSecondsToday: Int = 0,
     val dailyLimitMinutes: Int = 10,
     val limitMessengerSentReels: Boolean = false,
-    val messengerSentReelCount: Int = 0,
     val messengerReelsViewedToday: Int = 0,
     val lastDetectedSource: String = "",
     val currentlyOnFacebook: Boolean = false
@@ -32,7 +31,6 @@ object FacebookUsageRepository {
     private const val KEY_USED_SECONDS = "used_seconds"
     private const val KEY_LIMIT_MINUTES = "limit_minutes"
     private const val KEY_LIMIT_MESSENGER_REELS = "limit_messenger_sent_reels"
-    private const val KEY_MESSENGER_SENT_REEL_COUNT = "messenger_sent_reel_count"
     private const val KEY_MESSENGER_REELS_VIEWED = "messenger_reels_viewed"
     private const val KEY_LAST_SOURCE = "last_source"
 
@@ -63,7 +61,6 @@ object FacebookUsageRepository {
             usedSecondsToday = usedSeconds,
             dailyLimitMinutes = coerceDailyLimitMinutes(prefs.getInt(KEY_LIMIT_MINUTES, 10)),
             limitMessengerSentReels = prefs.getBoolean(KEY_LIMIT_MESSENGER_REELS, false),
-            messengerSentReelCount = prefs.getInt(KEY_MESSENGER_SENT_REEL_COUNT, 0),
             messengerReelsViewedToday = viewedReels,
             lastDetectedSource = prefs.getString(KEY_LAST_SOURCE, "").orEmpty(),
             currentlyOnFacebook = _state.value.currentlyOnFacebook
@@ -95,18 +92,6 @@ object FacebookUsageRepository {
     }
 
     @Synchronized
-    fun updateMessengerSentReelCount(context: Context, count: Int) {
-        val clamped = count.coerceIn(0, 100)
-        val current = load(context)
-        if (current.messengerSentReelCount == clamped) return
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_MESSENGER_SENT_REEL_COUNT, clamped)
-            .apply()
-        load(context)
-    }
-
-    @Synchronized
     fun recordMessengerReelViewed(context: Context): FacebookUsageSnapshot {
         val current = load(context)
         val next = (current.messengerReelsViewedToday + 1).coerceAtMost(100)
@@ -117,15 +102,6 @@ object FacebookUsageRepository {
         val updated = current.copy(messengerReelsViewedToday = next)
         _state.value = updated
         return updated
-    }
-
-    @Synchronized
-    fun resetMessengerReelsViewed(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_MESSENGER_REELS_VIEWED, 0)
-            .apply()
-        load(context)
     }
 
     @Synchronized

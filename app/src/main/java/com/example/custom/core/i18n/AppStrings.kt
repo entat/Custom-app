@@ -372,8 +372,8 @@ data class AppStrings(
             fbUsedTodayCard = { used, limit -> "שימוש היום: $used מתוך $limit:00 דקות" },
             fbRemainingHint = { rem -> "נותרו $rem להיום • מתאפס אוטומטית בחצות" },
             fbDailyLimitSlider = { limit -> "מגבלה יומית: $limit דקות" },
-            fbLimitSentReelsTitle = "הגבל רילסים לפי קישורים שנשלחו ב-Messenger",
-            fbLimitSentReelsDesc = "כשפותחים רילס שנשלח ב-Messenger, לא ניתן לגלול ולצפות ביותר רילסים מכמות הרילסים שנשלחו.",
+            fbLimitSentReelsTitle = "הגבל רילסים ב-Messenger לפני המכסה",
+            fbLimitSentReelsDesc = "Messenger נשאר פתוח. אחרי שמכסת פייסבוק מסתיימת, רילסים ב-Messenger נחסמים. הפעלת המתג תגביל לריל משותף אחד לפני סוף המכסה.",
             fbChannelsTitle = "ערוצי הגנה פעילים",
             fbChannelsBody = "• אפליקציות Facebook, Facebook Lite, Business Suite, Workplace\n" +
                 "• כל הדפדפנים (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo ועוד) כולל גלישה בסתר\n" +
@@ -641,8 +641,8 @@ data class AppStrings(
             fbUsedTodayCard = { used, limit -> "Used today: $used of $limit:00 min" },
             fbRemainingHint = { rem -> "$rem remaining today • Resets automatically at midnight" },
             fbDailyLimitSlider = { limit -> "Daily limit: $limit minutes" },
-            fbLimitSentReelsTitle = "Limit Reels to what Messenger sent",
-            fbLimitSentReelsDesc = "When opening a Reel shared in Messenger, you cannot scroll past the number of Reels sent to you.",
+            fbLimitSentReelsTitle = "Limit Messenger Reels before the daily cap",
+            fbLimitSentReelsDesc = "Messenger stays open. After the Facebook daily cap, Reels in Messenger are blocked too. Turn this on to limit viewing to one shared Reel before the cap.",
             fbChannelsTitle = "Active Protection Channels",
             fbChannelsBody = "• Facebook, Facebook Lite, Business Suite, Workplace apps\n" +
                 "• All browsers (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo, etc.) including Incognito\n" +

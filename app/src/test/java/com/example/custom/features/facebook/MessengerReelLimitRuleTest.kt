@@ -8,7 +8,7 @@ class MessengerReelLimitRuleTest {
 
     @Test
     fun `first shared Reel is allowed and first scroll is blocked`() {
-        val viewedAfterEntry = MessengerReelLimitRule.enteredFeed()
+        val viewedAfterEntry = 1
         assertFalse(MessengerReelLimitRule.shouldBlock(viewedAfterEntry))
 
         val viewedAfterScroll = MessengerReelLimitRule.scrolled(viewedAfterEntry)
@@ -28,21 +28,9 @@ class MessengerReelLimitRuleTest {
     }
 
     @Test
-    fun `daily limit exception only applies to an active shared Reel`() {
-        assertFalse(
-            MessengerReelLimitRule.shouldBlockDailyLimit(
-                isLimitReached = true,
-                messengerReelLimitEnabled = true,
-                messengerSharedReelActive = true
-            )
-        )
-        assertTrue(
-            MessengerReelLimitRule.shouldBlockDailyLimit(
-                isLimitReached = true,
-                messengerReelLimitEnabled = true,
-                messengerSharedReelActive = false
-            )
-        )
+    fun `daily limit blocks even an active shared Messenger Reel`() {
+        assertTrue(MessengerReelLimitRule.shouldBlockDailyLimit(isLimitReached = true))
+        assertFalse(MessengerReelLimitRule.shouldBlockDailyLimit(isLimitReached = false))
     }
 
     @Test
@@ -94,6 +82,13 @@ class MessengerReelLimitRuleTest {
                 viewId = "message_preview"
             )
         )
+        assertTrue(
+            MessengerReelLimitRule.isSharedReelLinkMarker(
+                text = "https://facebook.com/share/r/abc",
+                description = "Shared video",
+                viewId = "message_preview"
+            )
+        )
     }
 
     @Test
@@ -114,6 +109,45 @@ class MessengerReelLimitRuleTest {
                 isMessengerApp = false
             )
         )
+    }
+
+    @Test
+    fun `embedded Facebook Reels page is identified by its title and player actions`() {
+        val actions = setOf(
+            MessengerReelLimitRule.ReelEngagementAction.LIKE,
+            MessengerReelLimitRule.ReelEngagementAction.COMMENT,
+            MessengerReelLimitRule.ReelEngagementAction.SHARE
+        )
+        assertTrue(MessengerReelLimitRule.isMessengerReelsTitleMarker("Reels", ""))
+        assertTrue(MessengerReelLimitRule.isMessengerReelViewer(true, actions))
+        assertFalse(MessengerReelLimitRule.isMessengerReelViewer(true, emptySet()))
+        assertFalse(MessengerReelLimitRule.isMessengerReelViewer(false, actions))
+        assertTrue(
+            MessengerReelLimitRule.messengerReelEngagementAction(
+                description = "Like · 866",
+                viewId = ""
+            ) == MessengerReelLimitRule.ReelEngagementAction.LIKE
+        )
+        assertTrue(
+            MessengerReelLimitRule.messengerReelEngagementAction(
+                description = "תגובות · 18",
+                viewId = ""
+            ) == MessengerReelLimitRule.ReelEngagementAction.COMMENT
+        )
+        assertTrue(
+            MessengerReelLimitRule.messengerReelEngagementAction(
+                description = "",
+                viewId = "share_button"
+            ) == MessengerReelLimitRule.ReelEngagementAction.SHARE
+        )
+    }
+
+    @Test
+    fun `only Messenger-labeled custom tabs get the Messenger Reel exception`() {
+        assertTrue(MessengerReelLimitRule.isMessengerCustomTabLabel("Messenger", ""))
+        assertTrue(MessengerReelLimitRule.isMessengerCustomTabLabel(null, "Messenger"))
+        assertFalse(MessengerReelLimitRule.isMessengerCustomTabLabel("Chrome", ""))
+        assertFalse(MessengerReelLimitRule.isMessengerCustomTabLabel("Messenger chat", ""))
     }
 
     @Test

@@ -16,7 +16,7 @@ Every feature is self-contained under `app/src/main/java/com/example/custom/feat
 Limits total Facebook usage to **10 minutes per day** (configurable) across every entry point on Android:
 - **Native Meta apps**: Facebook (`com.facebook.katana`), Facebook Lite (`com.facebook.lite`), Business Suite, Ads Manager, Workplace, and Gaming.
 - **All web browsers (including Incognito/Private mode)**: Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, DuckDuckGo, Vivaldi, Kiwi, and others via URL bar host inspection (ignoring unrelated search queries such as `google.com/search?q=facebook`).
-- **In-app browsers (Chrome Custom Tabs & `WebView`)**: Detects Facebook pages opened inside Messenger, WhatsApp, Telegram, Instagram, Gmail, and other apps. Messenger itself always remains available; after the daily Facebook limit, only one shared Messenger Reel is allowed.
+- **In-app browsers (Chrome Custom Tabs & `WebView`)**: Detects Facebook pages opened inside Messenger, WhatsApp, Telegram, Instagram, Gmail, and other apps. Messenger chats remain available; after the daily Facebook limit, Reels opened inside Messenger (including its Facebook.com Reels view) are blocked.
 - **Installed PWAs / WebAPKs & Split-Screen**: Inspects all visible interactive windows simultaneously.
 - Automatically resets at midnight and blocks access with an overlay / blocking screen once the daily quota is reached.
 
