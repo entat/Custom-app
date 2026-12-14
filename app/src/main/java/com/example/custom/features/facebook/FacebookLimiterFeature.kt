@@ -198,30 +198,6 @@ object FacebookLimiterFeature : FeaturePlugin {
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = strings.fbIncludeMessengerTitle,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = strings.fbIncludeMessengerDesc,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = snapshot.includeMessengerApp,
-                            onCheckedChange = {
-                                FacebookUsageRepository.setIncludeMessengerApp(context, it)
-                            }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
                                 text = strings.fbLimitSentReelsTitle,
                                 style = MaterialTheme.typography.bodyMedium
                             )

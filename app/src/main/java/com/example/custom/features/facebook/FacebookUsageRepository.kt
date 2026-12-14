@@ -12,7 +12,6 @@ data class FacebookUsageSnapshot(
     val dateKey: String = "",
     val usedSecondsToday: Int = 0,
     val dailyLimitMinutes: Int = 10,
-    val includeMessengerApp: Boolean = false,
     val limitMessengerSentReels: Boolean = false,
     val messengerSentReelCount: Int = 0,
     val messengerReelsViewedToday: Int = 0,
@@ -32,7 +31,6 @@ object FacebookUsageRepository {
     private const val KEY_DATE = "date_key"
     private const val KEY_USED_SECONDS = "used_seconds"
     private const val KEY_LIMIT_MINUTES = "limit_minutes"
-    private const val KEY_INCLUDE_MESSENGER = "include_messenger_app"
     private const val KEY_LIMIT_MESSENGER_REELS = "limit_messenger_sent_reels"
     private const val KEY_MESSENGER_SENT_REEL_COUNT = "messenger_sent_reel_count"
     private const val KEY_MESSENGER_REELS_VIEWED = "messenger_reels_viewed"
@@ -64,7 +62,6 @@ object FacebookUsageRepository {
             dateKey = today,
             usedSecondsToday = usedSeconds,
             dailyLimitMinutes = coerceDailyLimitMinutes(prefs.getInt(KEY_LIMIT_MINUTES, 10)),
-            includeMessengerApp = prefs.getBoolean(KEY_INCLUDE_MESSENGER, false),
             limitMessengerSentReels = prefs.getBoolean(KEY_LIMIT_MESSENGER_REELS, false),
             messengerSentReelCount = prefs.getInt(KEY_MESSENGER_SENT_REEL_COUNT, 0),
             messengerReelsViewedToday = viewedReels,
@@ -87,15 +84,6 @@ object FacebookUsageRepository {
 
     fun coerceDailyLimitMinutes(minutes: Int): Int =
         minutes.coerceIn(MIN_DAILY_LIMIT_MINUTES, MAX_DAILY_LIMIT_MINUTES)
-
-    @Synchronized
-    fun setIncludeMessengerApp(context: Context, include: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_INCLUDE_MESSENGER, include)
-            .apply()
-        load(context)
-    }
 
     @Synchronized
     fun setLimitMessengerSentReels(context: Context, enabled: Boolean) {

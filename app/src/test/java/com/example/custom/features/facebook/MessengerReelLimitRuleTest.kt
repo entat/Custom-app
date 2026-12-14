@@ -70,6 +70,53 @@ class MessengerReelLimitRuleTest {
     }
 
     @Test
+    fun `Reels tab and shared link preview do not count as Messenger Reel feed`() {
+        assertFalse(
+            MessengerReelLimitRule.isReelFeedMarker(
+                text = "Reels",
+                description = "Reels",
+                viewId = "bottom_navigation_reels",
+                isMessengerApp = true
+            )
+        )
+        assertFalse(
+            MessengerReelLimitRule.isReelFeedMarker(
+                text = "https://facebook.com/reel/abc",
+                description = "Shared Reel",
+                viewId = "message_preview",
+                isMessengerApp = true
+            )
+        )
+        assertTrue(
+            MessengerReelLimitRule.isSharedReelLinkMarker(
+                text = "https://facebook.com/reel/abc",
+                description = "Shared Reel",
+                viewId = "message_preview"
+            )
+        )
+    }
+
+    @Test
+    fun `Reel viewer markers are detected without matching navigation labels`() {
+        assertTrue(
+            MessengerReelLimitRule.isReelFeedMarker(
+                text = "",
+                description = "",
+                viewId = "reel_viewer_container",
+                isMessengerApp = true
+            )
+        )
+        assertTrue(
+            MessengerReelLimitRule.isReelFeedMarker(
+                text = "https://facebook.com/reel/abc",
+                description = "",
+                viewId = "",
+                isMessengerApp = false
+            )
+        )
+    }
+
+    @Test
     fun `active shared Reel remains allowed after handoff window`() {
         assertTrue(
             MessengerReelLimitRule.isAllowedSharedReel(

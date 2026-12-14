@@ -44,8 +44,7 @@ class FacebookAccessibilityDelegate(
 
         val detection = FacebookWindowDetector.detectOnScreen(
             service = service,
-            ownPackageName = appContext.packageName,
-            includeMessengerApp = snapshot.includeMessengerApp
+            ownPackageName = appContext.packageName
         )
 
         if (detection.packageName in FacebookUrlMatcher.messengerPackages &&
@@ -71,7 +70,13 @@ class FacebookAccessibilityDelegate(
             settingEnabled = snapshot.limitMessengerSentReels,
             dailyLimitReached = snapshot.isLimitReached
         )
-        if (detection.detected && MessengerReelLimitRule.shouldBlockDailyLimit(
+        val isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+        val shouldEnforceForContent = MessengerReelLimitRule.shouldInspectWindow(
+            detected = detection.detected,
+            isMessengerApp = isMessengerApp,
+            isReelFeed = detection.isReelFeed
+        )
+        if (shouldEnforceForContent && MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = snapshot.isLimitReached,
                 messengerReelLimitEnabled = messengerReelLimitEnabled,
                 messengerSharedReelActive = messengerSharedReelActive
@@ -95,8 +100,7 @@ class FacebookAccessibilityDelegate(
 
         val detection = FacebookWindowDetector.detectOnScreen(
             service = service,
-            ownPackageName = appContext.packageName,
-            includeMessengerApp = snapshot.includeMessengerApp
+            ownPackageName = appContext.packageName
         )
 
         val now = SystemClock.elapsedRealtime()
@@ -117,7 +121,13 @@ class FacebookAccessibilityDelegate(
             now
         )
 
-        if (!detection.detected) {
+        val isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+        val shouldEnforceForContent = MessengerReelLimitRule.shouldInspectWindow(
+            detected = detection.detected,
+            isMessengerApp = isMessengerApp,
+            isReelFeed = detection.isReelFeed
+        )
+        if (!shouldEnforceForContent) {
             FacebookUsageRepository.updatePresence(appContext, onFacebook = false)
             consecutiveBlocks = 0
             browserOverlay.dismiss()
@@ -149,17 +159,6 @@ class FacebookAccessibilityDelegate(
         eventType: Int,
         nowMs: Long
     ) {
-        val reelLimitEnabled = MessengerReelLimitRule.shouldEnforceLimit(
-            settingEnabled = snapshot.limitMessengerSentReels,
-            dailyLimitReached = snapshot.isLimitReached
-        )
-        if (!reelLimitEnabled) {
-            lastReelFeed = false
-            messengerSharedReelActive = false
-            messengerReelBlocked = false
-            return
-        }
-
         val isAllowedSharedReel = MessengerReelLimitRule.isAllowedSharedReel(
             isReelFeed = detection.isReelFeed,
             linkedRecently = MessengerReelLimitRule.isRecentMessengerLink(
@@ -197,7 +196,11 @@ class FacebookAccessibilityDelegate(
         }
 
         val updated = FacebookUsageRepository.load(appContext)
-        if (MessengerReelLimitRule.shouldBlock(updated.messengerReelsViewedToday)) {
+        val reelLimitEnabled = MessengerReelLimitRule.shouldEnforceLimit(
+            settingEnabled = snapshot.limitMessengerSentReels,
+            dailyLimitReached = updated.isLimitReached
+        )
+        if (reelLimitEnabled && MessengerReelLimitRule.shouldBlock(updated.messengerReelsViewedToday)) {
             messengerReelBlocked = true
             val now = SystemClock.elapsedRealtime()
             if (now - lastBlockActionMs >= 700L) {
@@ -244,7 +247,10 @@ class FacebookAccessibilityDelegate(
         lastBlockActionMs = now
         consecutiveBlocks++
         val sourceLabel = detection.sourceLabel
-        if (FacebookUrlMatcher.isFacebookPackage(detection.packageName, includeMessengerApp = true) || consecutiveBlocks >= 2) {
+        val isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
+        if (FacebookUrlMatcher.isFacebookPackage(detection.packageName) ||
+            consecutiveBlocks >= 2 && !isMessengerApp
+        ) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         } else {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)

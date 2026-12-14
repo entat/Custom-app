@@ -99,11 +99,8 @@ object FacebookUrlMatcher {
             lower.contains(".webapk")
     }
 
-    fun isFacebookPackage(packageName: String, includeMessengerApp: Boolean): Boolean {
-        if (packageName in nativeFacebookPackages) return true
-        if (includeMessengerApp && packageName in messengerPackages) return true
-        return false
-    }
+    fun isFacebookPackage(packageName: String): Boolean =
+        packageName in nativeFacebookPackages
 
     /**
      * Checks whether [rawText] (for example from a browser URL bar, Custom Tab subtitle, or WebView)

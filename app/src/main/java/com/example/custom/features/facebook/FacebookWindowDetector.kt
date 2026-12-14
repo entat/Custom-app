@@ -33,14 +33,13 @@ object FacebookWindowDetector {
 
     fun detectOnScreen(
         service: AccessibilityService,
-        ownPackageName: String,
-        includeMessengerApp: Boolean
+        ownPackageName: String
     ): FacebookDetectionResult {
         val windows = runCatching { service.windows }.getOrNull()
         if (!windows.isNullOrEmpty()) {
             for (window in windows) {
                 val root = window.root ?: continue
-                val result = inspectWindowRoot(root, ownPackageName, includeMessengerApp,
+                val result = inspectWindowRoot(root, ownPackageName,
                     allowBrowserBlock = window.isActive || window.isFocused)
                 if (MessengerReelLimitRule.shouldInspectWindow(
                         detected = result.detected,
@@ -52,7 +51,7 @@ object FacebookWindowDetector {
         }
 
         val activeRoot = service.rootInActiveWindow ?: return FacebookDetectionResult(false)
-        return inspectWindowRoot(activeRoot, ownPackageName, includeMessengerApp)
+        return inspectWindowRoot(activeRoot, ownPackageName)
     }
 
     private fun inspectBrowser(root: AccessibilityNodeInfo, pkg: String): FacebookDetectionResult {
@@ -125,7 +124,10 @@ object FacebookWindowDetector {
         val messengerReelCount: Int = 0
     )
 
-    private fun scanReelNodes(root: AccessibilityNodeInfo): ReelScanResult {
+    private fun scanReelNodes(
+        root: AccessibilityNodeInfo,
+        isMessengerApp: Boolean
+    ): ReelScanResult {
         val queue = ArrayDeque<NodeVisit>()
         val reelMarkers = LinkedHashSet<String>()
         var isReelFeed = false
@@ -141,15 +143,17 @@ object FacebookWindowDetector {
                     val description = node.contentDescription?.toString().orEmpty()
                     val viewId = node.viewIdResourceName?.lowercase(Locale.ROOT).orEmpty()
                     val combined = "$text $description $viewId".trim()
-                    val lower = combined.lowercase(Locale.ROOT)
 
-                    if (viewId.contains("reel") ||
-                        lower.contains("/reel") ||
-                        lower.contains("/reels") ||
-                        lower.contains("reel_") ||
-                        lower.matches(Regex("""(?i)^.*\breel\b.*$""")) ||
-                        lower.contains("ריל")) {
+                    if (MessengerReelLimitRule.isReelFeedMarker(
+                            text,
+                            description,
+                            viewId,
+                            isMessengerApp
+                        )
+                    ) {
                         isReelFeed = true
+                    }
+                    if (MessengerReelLimitRule.isSharedReelLinkMarker(text, description, viewId)) {
                         val marker = combined
                             .lineSequence()
                             .firstOrNull()
@@ -187,7 +191,6 @@ object FacebookWindowDetector {
     private fun inspectWindowRoot(
         root: AccessibilityNodeInfo,
         ownPackageName: String,
-        includeMessengerApp: Boolean,
         allowBrowserBlock: Boolean = true
     ): FacebookDetectionResult {
         val queue = ArrayDeque<NodeVisit>()
@@ -202,9 +205,9 @@ object FacebookWindowDetector {
             }
 
             if (pkg in FacebookUrlMatcher.messengerPackages) {
-                val reelScan = scanReelNodes(root)
+                val reelScan = scanReelNodes(root, isMessengerApp = true)
                 return FacebookDetectionResult(
-                    detected = includeMessengerApp,
+                    detected = false,
                     sourceLabel = "Messenger",
                     packageName = pkg,
                     isReelFeed = reelScan.isReelFeed,
@@ -212,9 +215,9 @@ object FacebookWindowDetector {
                 )
             }
 
-            if (FacebookUrlMatcher.isFacebookPackage(pkg, includeMessengerApp)) {
+            if (FacebookUrlMatcher.isFacebookPackage(pkg)) {
                 val label = if (pkg in FacebookUrlMatcher.messengerPackages) "Messenger" else "אפליקציית Facebook"
-                val reelScan = scanReelNodes(root)
+                val reelScan = scanReelNodes(root, isMessengerApp = false)
                 return FacebookDetectionResult(
                     detected = true,
                     sourceLabel = label,

@@ -42,11 +42,11 @@ class FacebookUrlMatcherTest {
     }
 
     @Test
-    fun matchesNativePackagesAndRespectsMessengerToggle() {
-        assertTrue(FacebookUrlMatcher.isFacebookPackage("com.facebook.katana", includeMessengerApp = false))
-        assertTrue(FacebookUrlMatcher.isFacebookPackage("com.facebook.lite", includeMessengerApp = false))
-        assertFalse(FacebookUrlMatcher.isFacebookPackage("com.facebook.orca", includeMessengerApp = false))
-        assertTrue(FacebookUrlMatcher.isFacebookPackage("com.facebook.orca", includeMessengerApp = true))
+    fun matchesFacebookAppsButKeepsMessengerOutsideAppWideLimit() {
+        assertTrue(FacebookUrlMatcher.isFacebookPackage("com.facebook.katana"))
+        assertTrue(FacebookUrlMatcher.isFacebookPackage("com.facebook.lite"))
+        assertFalse(FacebookUrlMatcher.isFacebookPackage("com.facebook.orca"))
+        assertFalse(FacebookUrlMatcher.isFacebookPackage("com.facebook.mlite"))
     }
 
     @Test
