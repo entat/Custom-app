@@ -81,6 +81,7 @@ import com.example.custom.core.plugin.FeaturePlugin
 import com.example.custom.core.plugin.FeatureRegistry
 import com.example.custom.core.plugin.FeatureUiState
 import com.example.custom.core.system.AppUpdateChecker
+import com.example.custom.core.system.UpdateSigningKeyMismatchException
 import com.example.custom.core.system.GitHubReleaseInfo
 import com.example.custom.core.system.PermissionHelper
 import com.example.custom.core.system.UpdateCheckWorker
@@ -172,6 +173,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
     var downloadedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf(false) }
     var updateFailed by remember { mutableStateOf(false) }
+    var updateSigningKeyChanged by remember { mutableStateOf(false) }
 
     LaunchedEffect(updateOpenRequest) {
         if (!downloading) {
@@ -200,6 +202,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
             text = {
                 Text(
                     when {
+                        updateSigningKeyChanged -> strings.updateSigningKeyChanged
                         updateFailed -> strings.updateFailed
                         readyFile != null -> strings.updateDownloadedBody(release.tagName)
                         else -> strings.updateAvailableBody(release.tagName)
@@ -209,6 +212,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
             confirmButton = {
                 Button(enabled = !downloading, onClick = {
                     updateFailed = false
+                    updateSigningKeyChanged = false
                     val file = readyFile
                     if (file == null) {
                         downloading = true
@@ -218,6 +222,9 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                                 downloadedTag = release.tagName
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
+                            } catch (_: UpdateSigningKeyMismatchException) {
+                                updateSigningKeyChanged = true
+                                updateFailed = true
                             } catch (_: Exception) {
                                 updateFailed = true
                             } finally {

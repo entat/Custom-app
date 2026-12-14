@@ -42,6 +42,9 @@ Automatically turns battery-saving mode on at Friday sunset (*Shkia*) and restor
 ### 5. Automatic App Updates
 - Checks GitHub Releases in the background every 12 hours and automatically downloads newer APKs after verifying the package, version, and signing certificate.
 - Notifies you when an update is ready; Android requires your confirmation to install it.
+- Release APKs must always use the same private signing key. Keep `custom-hub-release.jks` and `keystore.properties` private and backed up; neither belongs in Git.
+- Before running the APK release workflow, add repository Actions secrets named `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` under **Settings → Secrets and variables → Actions**. Generate the first value locally in PowerShell with `[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\custom-hub-release.jks"))`; get the other values from the ignored `keystore.properties`. Never paste signing material into Git, issues, or chat. The workflow intentionally stops rather than publishing an APK with a different key if these secrets are missing.
+- APKs released before v1.0.20 were signed with temporary keys. Moving to the persistent release key requires uninstalling the old app and installing v1.0.20 once; future matching releases can be installed from within the app.
 
 ## Building & Testing
 

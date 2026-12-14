@@ -27,6 +27,8 @@ data class GitHubReleaseInfo(
     val apkDownloadUrl: String
 )
 
+class UpdateSigningKeyMismatchException : IOException("Update is signed with a different certificate")
+
 object AppUpdateChecker {
     private const val GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/entat/Custom-app/releases/latest"
     private const val GITHUB_RELEASE_DOWNLOAD_PREFIX = "/entat/Custom-app/releases/download/"
@@ -267,9 +269,11 @@ object AppUpdateChecker {
             ?: throw IOException("Not a valid APK")
         val installedSigners = installed.signatures.orEmpty().toSet()
         if (candidate.packageName != context.packageName ||
-            PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installed) ||
-            installedSigners.isEmpty() || installedSigners != candidate.signatures.orEmpty().toSet()
-        ) throw IOException("APK package, version or signing key does not match")
+            PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installed)
+        ) throw IOException("APK package or version does not match")
+        if (installedSigners.isEmpty() || installedSigners != candidate.signatures.orEmpty().toSet()) {
+            throw UpdateSigningKeyMismatchException()
+        }
     }
 
     fun openInstaller(context: Context, file: File) {

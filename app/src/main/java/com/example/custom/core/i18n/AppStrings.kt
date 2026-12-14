@@ -52,6 +52,7 @@ data class AppStrings(
     val updateDownloading: String,
     val updateInstall: String,
     val updateFailed: String,
+    val updateSigningKeyChanged: String,
     val onboardingStep1Title: String,
     val onboardingStep1Body: String,
     val onboardingLocNotifLabel: String,
@@ -318,6 +319,7 @@ data class AppStrings(
             updateDownloading = "מוריד…",
             updateInstall = "התקן עדכון",
             updateFailed = "לא ניתן להכין את העדכון. בדוק את החיבור ושהעדכון חתום באותו מפתח כמו האפליקציה המותקנת.",
+            updateSigningKeyChanged = "הגרסה הזו חתומה במפתח אחר, ו-Android לא מאפשר להתקין אותה כעדכון. צריך להסיר את האפליקציה ואז להתקין את הגרסה החדשה מדף GitHub. הסרה עלולה למחוק נתונים מקומיים.",
 
             onboardingTitle = "הגדרת Custom Hub — צעד אחר צעד",
             onboardingProgress = { done, total -> "הושלמו $done מתוך $total שלבים כדי שכל האוטומציות יעבדו אוטומטית" },
@@ -588,6 +590,7 @@ data class AppStrings(
             updateDownloading = "Downloading…",
             updateInstall = "Install update",
             updateFailed = "Could not prepare the update. Check your connection and whether the APK was signed with the same key as this installation.",
+            updateSigningKeyChanged = "This version is signed with a different key, so Android cannot install it as an update. Uninstall the app, then install the new version from its GitHub release page. Uninstalling may erase local data.",
 
             onboardingTitle = "Custom Hub Setup — Step by Step",
             onboardingProgress = { done, total -> "Completed $done of $total steps for full automation" },

@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+/keystore.properties
+/custom-hub-release.jks
