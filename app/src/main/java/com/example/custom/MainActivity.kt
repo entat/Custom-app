@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -127,6 +128,13 @@ class MainActivity : ComponentActivity() {
                 1 -> false
                 2 -> true
                 else -> systemDark
+            }
+
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
             }
 
             CustomHubTheme(darkTheme = darkTheme) {
@@ -336,19 +344,6 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                 title = {
                     if (selectedPlugin == null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                modifier = Modifier.transitBevelBorder(),
-                                shape = TransitShape,
-                                color = TransitPalette.elevated
-                            ) {
-                                Text(
-                                    text = "#101",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TransitPalette.accent
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = strings.appName,
                                 fontWeight = FontWeight.Black,
@@ -384,12 +379,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                                 .size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = TransitPalette.white
-                                )
+                                Text("🦆", style = MaterialTheme.typography.titleMedium)
                             }
                         }
                     }
@@ -462,21 +452,6 @@ private fun AppSettingsDialog(
         titleContentColor = TransitPalette.ink,
         textContentColor = TransitPalette.ink,
         tonalElevation = 0.dp,
-        icon = {
-            Surface(
-                shape = TransitShape,
-                color = TransitPalette.accent,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        tint = TransitPalette.white
-                    )
-                }
-            }
-        },
         title = {
             Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
         },
@@ -679,7 +654,7 @@ private fun DashboardScreen(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TransitLineTab(
-                        label = "${strings.categoryTitle(plugin.metadata.category)}  LINE ${(index + 1).toString().padStart(2, '0')}"
+                        label = "${strings.categoryTitle(plugin.metadata.category)}  ${(index + 1).toString().padStart(2, '0')}"
                     )
                 }
                 FeatureSummaryCard(
@@ -844,6 +819,7 @@ private fun FeatureSummaryCard(
     }
 }
 
+@Composable
 private fun featureBadgeColor(plugin: FeaturePlugin, enabled: Boolean) = when {
     !enabled -> TransitPalette.elevated
     plugin.metadata.id == "facebook_limiter" -> TransitPalette.warning

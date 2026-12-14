@@ -1,6 +1,7 @@
 package com.example.custom.ui.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,5 +25,14 @@ object ThemePrefs {
             .putInt(KEY_THEME_MODE, mode)
             .apply()
         _themeMode.value = mode
+    }
+
+    fun isDarkTheme(context: Context): Boolean {
+        return when (context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_THEME_MODE, 0)) {
+            1 -> false
+            2 -> true
+            else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        }
     }
 }

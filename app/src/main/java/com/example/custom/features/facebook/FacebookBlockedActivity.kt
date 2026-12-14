@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
 import com.example.custom.ui.theme.CustomHubTheme
+import com.example.custom.ui.theme.ThemePrefs
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitShape
 import com.example.custom.ui.theme.TransitButton as Button
@@ -36,12 +39,20 @@ class FacebookBlockedActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val strings = AppStrings.forContext(this)
+        ThemePrefs.load(this)
         val layoutDir = LanguageRepository.layoutDirection(LanguageRepository.load(this))
         val source = intent.getStringExtra(EXTRA_SOURCE).orEmpty().ifBlank { "Facebook" }
         val limitMinutes = intent.getIntExtra(EXTRA_LIMIT_MINUTES, 10)
 
         setContent {
-            CustomHubTheme {
+            val themeMode by ThemePrefs.themeMode.collectAsState()
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkTheme = when (themeMode) {
+                1 -> false
+                2 -> true
+                else -> systemDark
+            }
+            CustomHubTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),

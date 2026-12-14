@@ -5,6 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -13,57 +14,57 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val TransitLightColors = lightColorScheme(
-    primary = TransitPalette.accent,
-    onPrimary = TransitPalette.white,
-    primaryContainer = TransitPalette.accent,
-    onPrimaryContainer = TransitPalette.white,
-    secondary = TransitPalette.active,
-    onSecondary = TransitPalette.white,
-    secondaryContainer = TransitPalette.elevated,
-    onSecondaryContainer = TransitPalette.ink,
-    tertiary = TransitPalette.accent,
-    onTertiary = TransitPalette.white,
-    tertiaryContainer = TransitPalette.elevated,
-    onTertiaryContainer = TransitPalette.ink,
-    background = TransitPalette.screen,
-    onBackground = TransitPalette.ink,
-    surface = TransitPalette.surface,
-    onSurface = TransitPalette.ink,
-    surfaceVariant = TransitPalette.elevated,
-    onSurfaceVariant = TransitPalette.muted,
-    outline = TransitPalette.line,
-    outlineVariant = TransitPalette.line,
-    error = TransitPalette.warning,
-    onError = TransitPalette.white,
-    errorContainer = TransitPalette.warning,
-    onErrorContainer = TransitPalette.white
+    primary = TransitPalette.light.accent,
+    onPrimary = TransitPalette.light.white,
+    primaryContainer = TransitPalette.light.accent,
+    onPrimaryContainer = TransitPalette.light.white,
+    secondary = TransitPalette.light.active,
+    onSecondary = TransitPalette.light.white,
+    secondaryContainer = TransitPalette.light.elevated,
+    onSecondaryContainer = TransitPalette.light.ink,
+    tertiary = TransitPalette.light.accent,
+    onTertiary = TransitPalette.light.white,
+    tertiaryContainer = TransitPalette.light.elevated,
+    onTertiaryContainer = TransitPalette.light.ink,
+    background = TransitPalette.light.screen,
+    onBackground = TransitPalette.light.ink,
+    surface = TransitPalette.light.surface,
+    onSurface = TransitPalette.light.ink,
+    surfaceVariant = TransitPalette.light.elevated,
+    onSurfaceVariant = TransitPalette.light.muted,
+    outline = TransitPalette.light.line,
+    outlineVariant = TransitPalette.light.line,
+    error = TransitPalette.light.warning,
+    onError = TransitPalette.light.white,
+    errorContainer = TransitPalette.light.warning,
+    onErrorContainer = TransitPalette.light.white
 )
 
 private val TransitDarkColors = darkColorScheme(
-    primary = TransitPalette.accent,
-    onPrimary = TransitPalette.white,
-    primaryContainer = TransitPalette.accent,
-    onPrimaryContainer = TransitPalette.white,
-    secondary = TransitPalette.active,
-    onSecondary = TransitPalette.white,
-    secondaryContainer = TransitPalette.elevated,
-    onSecondaryContainer = TransitPalette.ink,
-    tertiary = TransitPalette.accent,
-    onTertiary = TransitPalette.white,
-    tertiaryContainer = TransitPalette.elevated,
-    onTertiaryContainer = TransitPalette.ink,
-    background = TransitPalette.screen,
-    onBackground = TransitPalette.ink,
-    surface = TransitPalette.surface,
-    onSurface = TransitPalette.ink,
-    surfaceVariant = TransitPalette.elevated,
-    onSurfaceVariant = TransitPalette.muted,
-    outline = TransitPalette.line,
-    outlineVariant = TransitPalette.line,
-    error = TransitPalette.warning,
-    onError = TransitPalette.white,
-    errorContainer = TransitPalette.warning,
-    onErrorContainer = TransitPalette.white
+    primary = TransitPalette.dark.accent,
+    onPrimary = TransitPalette.dark.white,
+    primaryContainer = TransitPalette.dark.elevated,
+    onPrimaryContainer = TransitPalette.dark.ink,
+    secondary = TransitPalette.dark.active,
+    onSecondary = Color(0xFF10251A),
+    secondaryContainer = TransitPalette.dark.successSurface,
+    onSecondaryContainer = TransitPalette.dark.ink,
+    tertiary = TransitPalette.dark.accent,
+    onTertiary = Color(0xFF101A2D),
+    tertiaryContainer = TransitPalette.dark.elevated,
+    onTertiaryContainer = TransitPalette.dark.ink,
+    background = TransitPalette.dark.screen,
+    onBackground = TransitPalette.dark.ink,
+    surface = TransitPalette.dark.surface,
+    onSurface = TransitPalette.dark.ink,
+    surfaceVariant = TransitPalette.dark.elevated,
+    onSurfaceVariant = TransitPalette.dark.muted,
+    outline = TransitPalette.dark.line,
+    outlineVariant = TransitPalette.dark.line,
+    error = TransitPalette.dark.warning,
+    onError = Color(0xFF2C0907),
+    errorContainer = TransitPalette.dark.warningSurface,
+    onErrorContainer = TransitPalette.dark.ink
 )
 
 private val TransitShapes = Shapes(
@@ -81,16 +82,20 @@ fun CustomHubTheme(
     content: @Composable () -> Unit
 ) {
     val colors = if (darkTheme) TransitDarkColors else TransitLightColors
-    MaterialTheme(
-        colorScheme = colors,
-        shapes = TransitShapes,
-        typography = MaterialTheme.typography.copy(
-            labelSmall = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.2.sp
-            )
-        ),
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalTransitColors provides if (darkTheme) TransitPalette.dark else TransitPalette.light
+    ) {
+        MaterialTheme(
+            colorScheme = colors,
+            shapes = TransitShapes,
+            typography = MaterialTheme.typography.copy(
+                labelSmall = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.2.sp
+                )
+            ),
+            content = content
+        )
+    }
 }

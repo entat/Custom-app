@@ -12,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,6 +36,7 @@ import kotlin.math.roundToInt
 import com.example.custom.ui.theme.TransitCard as Card
 import com.example.custom.ui.theme.TransitPalette
 import com.example.custom.ui.theme.TransitSwitch as Switch
+import com.example.custom.ui.theme.TransitSlider
 
 object FacebookLimiterFeature : FeaturePlugin {
 
@@ -184,20 +183,13 @@ object FacebookLimiterFeature : FeaturePlugin {
                         text = strings.fbDailyLimitSlider(snapshot.dailyLimitMinutes),
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Slider(
+                    TransitSlider(
                         value = snapshot.dailyLimitMinutes.toFloat(),
                         onValueChange = {
                             FacebookUsageRepository.setDailyLimitMinutes(context, it.roundToInt())
                         },
                         valueRange = minLimit.toFloat()..maxLimit.toFloat(),
-                        steps = maxLimit - minLimit - 1,
-                        colors = SliderDefaults.colors(
-                            thumbColor = TransitPalette.accent,
-                            activeTrackColor = TransitPalette.accent,
-                            inactiveTrackColor = TransitPalette.elevated,
-                            activeTickColor = TransitPalette.white,
-                            inactiveTickColor = TransitPalette.line
-                        )
+                        steps = maxLimit - minLimit - 1
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),

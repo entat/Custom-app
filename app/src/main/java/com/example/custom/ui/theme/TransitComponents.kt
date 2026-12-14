@@ -2,11 +2,18 @@ package com.example.custom.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -18,6 +25,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
@@ -31,33 +41,109 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
+
+internal data class TransitColors(
+    val screen: Color,
+    val surface: Color,
+    val elevated: Color,
+    val ink: Color,
+    val muted: Color,
+    val line: Color,
+    val accent: Color,
+    val warning: Color,
+    val active: Color,
+    val white: Color,
+    val disabled: Color,
+    val route: Color,
+    val switchOff: Color,
+    val switchThumbOff: Color,
+    val successSurface: Color,
+    val warningSurface: Color,
+    val bevelHighlight: Color,
+    val bevelShadow: Color
+)
 
 object TransitPalette {
-    val screen = Color(0xFFDCDCDC)
-    val surface = Color(0xFFEBEBEB)
-    val elevated = Color(0xFFCFCFCF)
-    val ink = Color(0xFF111111)
-    val muted = Color(0xFF4B5563)
-    val line = Color(0xFF18181B)
-    val accent = Color(0xFF0039A6)
-    val warning = Color(0xFFEE352E)
-    val active = Color(0xFF00933C)
-    val white = Color(0xFFFFFFFF)
-    val disabled = Color(0xFF9CA3AF)
-    val route = Color(0xFFFFD84D)
-    val switchOff = Color(0xFFCFCFCF)
-    val switchThumbOff = Color(0xFF8A8A8A)
-    val successSurface = Color(0xFFDCEBDD)
-    val warningSurface = Color(0xFFF5DAD8)
+    internal val light = TransitColors(
+        screen = Color(0xFFDCDCDC),
+        surface = Color(0xFFEBEBEB),
+        elevated = Color(0xFFCFCFCF),
+        ink = Color(0xFF111111),
+        muted = Color(0xFF4B5563),
+        line = Color(0xFF18181B),
+        accent = Color(0xFF0039A6),
+        warning = Color(0xFFEE352E),
+        active = Color(0xFF00933C),
+        white = Color(0xFFFFFFFF),
+        disabled = Color(0xFF9CA3AF),
+        route = Color(0xFFFFD84D),
+        switchOff = Color(0xFFCFCFCF),
+        switchThumbOff = Color(0xFF8A8A8A),
+        successSurface = Color(0xFFDCEBDD),
+        warningSurface = Color(0xFFF5DAD8),
+        bevelHighlight = Color(0xFFFFFFFF).copy(alpha = 0.9f),
+        bevelShadow = Color(0xFF9CA3AF)
+    )
+    internal val dark = TransitColors(
+        screen = Color(0xFF15191F),
+        surface = Color(0xFF20262E),
+        elevated = Color(0xFF2C333D),
+        ink = Color(0xFFF3F4F6),
+        muted = Color(0xFFB0BAC7),
+        line = Color(0xFF657080),
+        accent = Color(0xFF2563EB),
+        warning = Color(0xFFFF6B63),
+        active = Color(0xFF43C982),
+        white = Color(0xFFFFFFFF),
+        disabled = Color(0xFF596473),
+        route = Color(0xFFFFD84D),
+        switchOff = Color(0xFF434B56),
+        switchThumbOff = Color(0xFFAAB2BC),
+        successSurface = Color(0xFF163A2B),
+        warningSurface = Color(0xFF462522),
+        bevelHighlight = Color(0xFFFFFFFF).copy(alpha = 0.18f),
+        bevelShadow = Color(0xFF080A0D)
+    )
+
+    internal val current: TransitColors
+        @Composable get() = LocalTransitColors.current
+
+    val screen: Color @Composable get() = current.screen
+    val surface: Color @Composable get() = current.surface
+    val elevated: Color @Composable get() = current.elevated
+    val ink: Color @Composable get() = current.ink
+    val muted: Color @Composable get() = current.muted
+    val line: Color @Composable get() = current.line
+    val accent: Color @Composable get() = current.accent
+    val warning: Color @Composable get() = current.warning
+    val active: Color @Composable get() = current.active
+    val white: Color @Composable get() = current.white
+    val disabled: Color @Composable get() = current.disabled
+    val route: Color @Composable get() = current.route
+    val switchOff: Color @Composable get() = current.switchOff
+    val switchThumbOff: Color @Composable get() = current.switchThumbOff
+    val successSurface: Color @Composable get() = current.successSurface
+    val warningSurface: Color @Composable get() = current.warningSurface
 }
+
+internal val LocalTransitColors = staticCompositionLocalOf { TransitPalette.light }
 
 val TransitShape = RoundedCornerShape(2.dp)
 
@@ -65,13 +151,13 @@ val TransitShape = RoundedCornerShape(2.dp)
 fun TransitCard(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = TransitShape,
-    containerColor: Color = TransitPalette.surface,
+    containerColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.transitBevelBorder(),
         shape = shape,
-        color = containerColor,
+        color = containerColor ?: TransitPalette.surface,
         contentColor = TransitPalette.ink
     ) {
         Column(content = content)
@@ -268,7 +354,7 @@ fun TransitLineTab(
         modifier = modifier.transitBevelBorder(),
         shape = TransitShape,
         color = TransitPalette.route,
-        contentColor = TransitPalette.ink
+        contentColor = Color(0xFF111111)
     ) {
         Text(
             text = label,
@@ -326,26 +412,135 @@ fun TransitStatusBadge(
     }
 }
 
-fun Modifier.transitBevelBorder(): Modifier = drawWithContent {
-    drawContent()
-    val stroke = 1.5.dp.toPx()
-    val edge = 2.dp.toPx()
-    val width = size.width
-    val height = size.height
-    drawRect(color = TransitPalette.line, style = Stroke(width = stroke))
-    drawLine(TransitPalette.white.copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(0f, edge), androidx.compose.ui.geometry.Offset(0f, 0f), edge)
-    drawLine(TransitPalette.white.copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(width, 0f), edge)
-    drawLine(TransitPalette.disabled, androidx.compose.ui.geometry.Offset(0f, height - edge), androidx.compose.ui.geometry.Offset(0f, height), edge)
-    drawLine(TransitPalette.disabled, androidx.compose.ui.geometry.Offset(width, 0f), androidx.compose.ui.geometry.Offset(width, height), edge)
-    drawLine(TransitPalette.line, androidx.compose.ui.geometry.Offset(0f, height), androidx.compose.ui.geometry.Offset(width, height), edge)
+@Composable
+fun TransitSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    modifier: Modifier = Modifier
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val colors = TransitPalette.current
+    val latestOnValueChange = rememberUpdatedState(onValueChange)
+    val trackInset = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+    val updateAtPosition = remember(valueRange, steps, isRtl, trackInset) {
+        { x: Float, width: Float ->
+            val availableWidth = (width - trackInset * 2f).coerceAtLeast(1f)
+            if (width > 0f) {
+                val physicalFraction = ((x - trackInset) / availableWidth).coerceIn(0f, 1f)
+                val valueFraction = if (isRtl) 1f - physicalFraction else physicalFraction
+                val intervals = (steps + 1).coerceAtLeast(1)
+                val snappedFraction = (valueFraction * intervals).roundToInt()
+                    .let { it.coerceIn(0, intervals) }
+                    .toFloat() / intervals
+                latestOnValueChange.value(
+                    valueRange.start + snappedFraction * (valueRange.endInclusive - valueRange.start)
+                )
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(value, valueRange, steps)
+                setProgress { requested ->
+                    latestOnValueChange.value(requested.coerceIn(valueRange))
+                    true
+                }
+            }
+            .pointerInput(valueRange, steps, isRtl) {
+                detectTapGestures { updateAtPosition(it.x, size.width.toFloat()) }
+            }
+            .pointerInput(valueRange, steps, isRtl) {
+                detectDragGestures { change, _ ->
+                    updateAtPosition(change.position.x, size.width.toFloat())
+                    change.consume()
+                }
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val trackHeight = 16.dp.toPx()
+            val thumbHeight = 36.dp.toPx()
+            val thumbWidth = 4.dp.toPx()
+            val trackTop = (size.height - trackHeight) / 2f
+            val centerY = trackTop + trackHeight / 2f
+            val radius = 3.dp.toPx()
+            val inset = 8.dp.toPx()
+            val sliderWidth = (size.width - inset * 2f).coerceAtLeast(1f)
+            val fraction = ((value - valueRange.start) /
+                (valueRange.endInclusive - valueRange.start).coerceAtLeast(Float.MIN_VALUE))
+                .coerceIn(0f, 1f)
+            val physicalFraction = if (isRtl) 1f - fraction else fraction
+            val thumbX = inset + physicalFraction * sliderWidth
+
+            drawRoundRect(
+                color = colors.switchOff,
+                topLeft = Offset(0f, trackTop),
+                size = Size(size.width, trackHeight),
+                cornerRadius = CornerRadius(radius, radius)
+            )
+            val activeStart = if (isRtl) thumbX else 0f
+            val activeEnd = if (isRtl) size.width else thumbX
+            drawRoundRect(
+                color = colors.accent,
+                topLeft = Offset(activeStart, trackTop),
+                size = Size((activeEnd - activeStart).coerceAtLeast(0f), trackHeight),
+                cornerRadius = CornerRadius(radius, radius)
+            )
+
+            val tickCount = (steps + 2).coerceAtLeast(2)
+            val tickRadius = 2.dp.toPx()
+            repeat(tickCount) { index ->
+                val tickFraction = index.toFloat() / (tickCount - 1)
+                val tickX = inset + tickFraction * sliderWidth
+                val activeTick = if (isRtl) tickX >= thumbX else tickX <= thumbX
+                drawCircle(
+                    color = if (activeTick) colors.white else colors.line,
+                    radius = tickRadius,
+                    center = Offset(tickX, centerY)
+                )
+            }
+            drawRect(
+                color = colors.accent,
+                topLeft = Offset(thumbX - thumbWidth / 2f, (size.height - thumbHeight) / 2f),
+                size = Size(thumbWidth, thumbHeight)
+            )
+        }
+    }
 }
 
-fun Modifier.transitBottomRule(): Modifier = this.drawBehind {
-    val y = size.height - 1.dp.toPx()
-    drawLine(
-        color = TransitPalette.line,
-        start = androidx.compose.ui.geometry.Offset(0f, y),
-        end = androidx.compose.ui.geometry.Offset(size.width, y),
-        strokeWidth = 1.5.dp.toPx()
-    )
+@Composable
+fun Modifier.transitBevelBorder(): Modifier {
+    val colors = TransitPalette.current
+    return drawWithContent {
+        drawContent()
+        val stroke = 1.5.dp.toPx()
+        val edge = 2.dp.toPx()
+        val width = size.width
+        val height = size.height
+        drawRect(color = colors.line, style = Stroke(width = stroke))
+        drawLine(colors.bevelHighlight, androidx.compose.ui.geometry.Offset(0f, edge), androidx.compose.ui.geometry.Offset(0f, 0f), edge)
+        drawLine(colors.bevelHighlight, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(width, 0f), edge)
+        drawLine(colors.bevelShadow, androidx.compose.ui.geometry.Offset(0f, height - edge), androidx.compose.ui.geometry.Offset(0f, height), edge)
+        drawLine(colors.bevelShadow, androidx.compose.ui.geometry.Offset(width, 0f), androidx.compose.ui.geometry.Offset(width, height), edge)
+        drawLine(colors.line, androidx.compose.ui.geometry.Offset(0f, height), androidx.compose.ui.geometry.Offset(width, height), edge)
+    }
+}
+
+@Composable
+fun Modifier.transitBottomRule(): Modifier {
+    val line = TransitPalette.line
+    return this.drawBehind {
+        val y = size.height - 1.dp.toPx()
+        drawLine(
+            color = line,
+            start = androidx.compose.ui.geometry.Offset(0f, y),
+            end = androidx.compose.ui.geometry.Offset(size.width, y),
+            strokeWidth = 1.5.dp.toPx()
+        )
+    }
 }

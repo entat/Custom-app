@@ -10,7 +10,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.custom.core.i18n.AppStrings
 import com.example.custom.core.i18n.LanguageRepository
-import androidx.core.graphics.toColorInt
+import androidx.compose.ui.graphics.toArgb
+import com.example.custom.ui.theme.ThemePrefs
+import com.example.custom.ui.theme.TransitPalette
 
 /** Blocks one verified app window without launching an Activity or taking system input focus. */
 internal class NightBlockerOverlay {
@@ -25,6 +27,7 @@ internal class NightBlockerOverlay {
     fun show(service: AccessibilityService, bounds: Rect, label: String, reason: String, end: String,
              testDeadline: Long?, onRelease: () -> Unit) {
         val strings = AppStrings.forContext(service)
+        val colors = if (ThemePrefs.isDarkTheme(service)) TransitPalette.dark else TransitPalette.light
         val message = if (testDeadline != null) strings.nightTestStatus else strings.nightOverlayBody(label, reason, end)
         if (view != null && lastBounds == bounds && lastText == message && lastDeadline == testDeadline) return
         val originalBounds = Rect(bounds)
@@ -35,11 +38,10 @@ internal class NightBlockerOverlay {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutDirection = if (LanguageRepository.isHebrew(service)) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
-            setBackgroundColor("#EBEBEB".toColorInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor("#EBEBEB".toColorInt())
+                setColor(colors.surface.toArgb())
                 cornerRadius = 2f
-                setStroke(2, "#18181B".toColorInt())
+                setStroke(2, colors.line.toArgb())
             }
             setPadding(20, 20, 20, 20)
             isClickable = true
@@ -47,16 +49,16 @@ internal class NightBlockerOverlay {
                 text = message
                 gravity = Gravity.CENTER
                 textSize = 17f
-                setTextColor("#111111".toColorInt())
+                setTextColor(colors.ink.toArgb())
             })
             addView(Button(service).apply {
                 text = strings.nightTestExitBtn
-                setTextColor("#FFFFFF".toColorInt())
+                setTextColor(colors.white.toArgb())
                 setPadding(24, 14, 24, 14)
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor("#0039A6".toColorInt())
+                    setColor(colors.accent.toArgb())
                     cornerRadius = 2f
-                    setStroke(2, "#18181B".toColorInt())
+                    setStroke(2, colors.line.toArgb())
                 }
                 setOnClickListener { onRelease() }
             })
