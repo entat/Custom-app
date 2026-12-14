@@ -484,6 +484,8 @@ private fun AppSettingsDialog(
                     }
                 }
 
+                com.example.custom.core.backup.SettingsBackupControls()
+
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedButton(
                     onClick = onOpenSetupGuide,
