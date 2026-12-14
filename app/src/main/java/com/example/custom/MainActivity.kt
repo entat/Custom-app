@@ -32,8 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
@@ -361,7 +361,7 @@ fun CustomHubApp(currentLanguage: AppLanguage, updateOpenRequest: Int = 0) {
                 actions = {
                     IconButton(onClick = { showOnboarding = true }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            imageVector = Icons.Rounded.HelpOutline,
                             contentDescription = strings.setupGuide
                         )
                     }
