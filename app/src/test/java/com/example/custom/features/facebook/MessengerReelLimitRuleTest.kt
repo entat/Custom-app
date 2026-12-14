@@ -33,14 +33,64 @@ class MessengerReelLimitRuleTest {
             MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = true,
                 messengerLimitEnabled = true,
-                messengerSharedReelActive = true
+                messengerSharedReelActive = true,
+                isMessengerApp = false
             )
         )
         assertTrue(
             MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = true,
                 messengerLimitEnabled = true,
-                messengerSharedReelActive = false
+                messengerSharedReelActive = false,
+                isMessengerApp = false
+            )
+        )
+    }
+
+    @Test
+    fun `Messenger stays available after daily limit when shared Reel limit is enabled`() {
+        assertFalse(
+            MessengerReelLimitRule.shouldBlockDailyLimit(
+                isLimitReached = true,
+                messengerLimitEnabled = true,
+                messengerSharedReelActive = false,
+                isMessengerApp = true
+            )
+        )
+        assertTrue(
+            MessengerReelLimitRule.shouldBlockDailyLimit(
+                isLimitReached = true,
+                messengerLimitEnabled = false,
+                messengerSharedReelActive = false,
+                isMessengerApp = true
+            )
+        )
+    }
+
+    @Test
+    fun `active shared Reel remains allowed after handoff window`() {
+        assertTrue(
+            MessengerReelLimitRule.isAllowedSharedReel(
+                isReelFeed = true,
+                linkedRecently = false,
+                alreadyActive = true,
+                isMessengerApp = false
+            )
+        )
+        assertFalse(
+            MessengerReelLimitRule.isAllowedSharedReel(
+                isReelFeed = true,
+                linkedRecently = false,
+                alreadyActive = false,
+                isMessengerApp = false
+            )
+        )
+        assertFalse(
+            MessengerReelLimitRule.isAllowedSharedReel(
+                isReelFeed = true,
+                linkedRecently = true,
+                alreadyActive = false,
+                isMessengerApp = true
             )
         )
     }

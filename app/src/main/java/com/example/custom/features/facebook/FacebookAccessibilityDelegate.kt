@@ -25,6 +25,7 @@ class FacebookAccessibilityDelegate(
     private var lastReelFeed = false
     private var messengerLinkDetectedMs = 0L
     private var messengerSharedReelActive = false
+    private var messengerReelBlocked = false
     private val browserOverlay = FacebookBrowserPageOverlay()
 
     override fun onAccessibilityEvent(service: AccessibilityService, event: AccessibilityEvent) {
@@ -69,12 +70,14 @@ class FacebookAccessibilityDelegate(
         if (detection.detected && MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = snapshot.isLimitReached,
                 messengerLimitEnabled = snapshot.limitMessengerSentReels,
-                messengerSharedReelActive = messengerSharedReelActive
+                messengerSharedReelActive = messengerSharedReelActive,
+                isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
             )
         ) {
             enforceBlock(service, detection, snapshot.dailyLimitMinutes)
         } else {
             consecutiveBlocks = 0
+            if (!messengerReelBlocked) overlay.dismiss()
             browserOverlay.dismiss()
         }
     }
@@ -122,11 +125,13 @@ class FacebookAccessibilityDelegate(
         if (MessengerReelLimitRule.shouldBlockDailyLimit(
                 isLimitReached = updated.isLimitReached,
                 messengerLimitEnabled = updated.limitMessengerSentReels,
-                messengerSharedReelActive = messengerSharedReelActive
+                messengerSharedReelActive = messengerSharedReelActive,
+                isMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
             )
         ) {
             enforceBlock(service, detection, updated.dailyLimitMinutes)
         } else {
+            if (!messengerReelBlocked) overlay.dismiss()
             browserOverlay.dismiss()
         }
     }
@@ -140,17 +145,25 @@ class FacebookAccessibilityDelegate(
     ) {
         if (!snapshot.limitMessengerSentReels) {
             lastReelFeed = false
+            messengerSharedReelActive = false
+            messengerReelBlocked = false
             return
         }
 
-        val cameFromMessenger = MessengerReelLimitRule.isRecentMessengerLink(
-            nowMs,
-            messengerLinkDetectedMs
-        )
         val openedInMessengerApp = detection.packageName in FacebookUrlMatcher.messengerPackages
-        if (!detection.isReelFeed || !cameFromMessenger || openedInMessengerApp) {
+        val isAllowedSharedReel = MessengerReelLimitRule.isAllowedSharedReel(
+            isReelFeed = detection.isReelFeed,
+            linkedRecently = MessengerReelLimitRule.isRecentMessengerLink(
+                nowMs,
+                messengerLinkDetectedMs
+            ),
+            alreadyActive = messengerSharedReelActive,
+            isMessengerApp = openedInMessengerApp
+        )
+        if (!isAllowedSharedReel) {
             lastReelFeed = false
             messengerSharedReelActive = false
+            messengerReelBlocked = false
             return
         }
 
@@ -164,6 +177,7 @@ class FacebookAccessibilityDelegate(
             }
             FacebookUsageRepository.recordMessengerReelViewed(appContext)
             lastReelFeed = true
+            messengerReelBlocked = false
         } else if (eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             val updatedBeforeScroll = FacebookUsageRepository.load(appContext)
             val viewedCount = MessengerReelLimitRule.scrolled(
@@ -176,6 +190,7 @@ class FacebookAccessibilityDelegate(
 
         val updated = FacebookUsageRepository.load(appContext)
         if (MessengerReelLimitRule.shouldBlock(updated.messengerReelsViewedToday)) {
+            messengerReelBlocked = true
             val now = SystemClock.elapsedRealtime()
             if (now - lastBlockActionMs >= 700L) {
                 lastBlockActionMs = now

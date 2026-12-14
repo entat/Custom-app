@@ -10,12 +10,22 @@ object MessengerReelLimitRule {
 
     fun shouldBlock(viewedCount: Int): Boolean = viewedCount > 1
 
+    fun isAllowedSharedReel(
+        isReelFeed: Boolean,
+        linkedRecently: Boolean,
+        alreadyActive: Boolean,
+        isMessengerApp: Boolean
+    ): Boolean =
+        isReelFeed && !isMessengerApp && (linkedRecently || alreadyActive)
+
     fun shouldBlockDailyLimit(
         isLimitReached: Boolean,
         messengerLimitEnabled: Boolean,
-        messengerSharedReelActive: Boolean
+        messengerSharedReelActive: Boolean,
+        isMessengerApp: Boolean
     ): Boolean =
-        isLimitReached && !(messengerLimitEnabled && messengerSharedReelActive)
+        isLimitReached &&
+            !(messengerLimitEnabled && (messengerSharedReelActive || isMessengerApp))
 
     fun isRecentMessengerLink(nowMs: Long, messengerLinkDetectedMs: Long): Boolean =
         messengerLinkDetectedMs > 0L &&
