@@ -215,12 +215,10 @@ class FacebookAccessibilityDelegate(
         detection: FacebookDetectionResult,
         limitMinutes: Int
     ) {
-        if (detection.isBrowser) {
+        if (detection.isBrowser && detection.browserContentBounds != null) {
             consecutiveBlocks = 0
             overlay.dismiss()
-            val bounds = detection.browserContentBounds
-            if (bounds != null) browserOverlay.show(service, bounds, limitMinutes)
-            else browserOverlay.dismiss()
+            browserOverlay.show(service, detection.browserContentBounds, limitMinutes)
             return
         }
         browserOverlay.dismiss()

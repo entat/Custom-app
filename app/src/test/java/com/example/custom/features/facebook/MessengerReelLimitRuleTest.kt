@@ -153,6 +153,34 @@ class MessengerReelLimitRuleTest {
     }
 
     @Test
+    fun `Messenger custom tab with Facebook host and Reel actions is recognized`() {
+        assertTrue(
+            MessengerReelLimitRule.isMessengerFacebookReelsPage(
+                hasFacebookHost = true,
+                hasMessengerTabLabel = true,
+                hasReelsTitle = false,
+                engagementActionCount = 2
+            )
+        )
+        assertFalse(
+            MessengerReelLimitRule.isMessengerFacebookReelsPage(
+                hasFacebookHost = true,
+                hasMessengerTabLabel = true,
+                hasReelsTitle = false,
+                engagementActionCount = 1
+            )
+        )
+        assertFalse(
+            MessengerReelLimitRule.isMessengerFacebookReelsPage(
+                hasFacebookHost = true,
+                hasMessengerTabLabel = false,
+                hasReelsTitle = false,
+                engagementActionCount = 3
+            )
+        )
+    }
+
+    @Test
     fun `only Messenger-labeled custom tabs get the Messenger Reel exception`() {
         assertTrue(MessengerReelLimitRule.isMessengerCustomTabLabel("Messenger", ""))
         assertTrue(MessengerReelLimitRule.isMessengerCustomTabLabel(null, "Messenger"))

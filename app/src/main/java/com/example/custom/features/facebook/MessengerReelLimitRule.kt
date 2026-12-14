@@ -89,9 +89,12 @@ object MessengerReelLimitRule {
 
     fun isMessengerFacebookReelsPage(
         hasFacebookHost: Boolean,
-        hasReelsTitle: Boolean
+        hasReelsTitle: Boolean,
+        hasMessengerTabLabel: Boolean = false,
+        engagementActionCount: Int = 0
     ): Boolean =
-        hasFacebookHost && hasReelsTitle
+        hasFacebookHost &&
+            (hasReelsTitle || hasMessengerTabLabel && engagementActionCount >= 2)
 
     fun isSharedReelLinkMarker(text: String, description: String, viewId: String): Boolean {
         val normalizedId = viewId.substringAfterLast('/').lowercase(Locale.ROOT)

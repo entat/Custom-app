@@ -144,7 +144,8 @@ object FacebookWindowDetector {
 
     private data class ReelScanResult(
         val isReelFeed: Boolean = false,
-        val hasSharedReelLink: Boolean = false
+        val hasSharedReelLink: Boolean = false,
+        val isMessengerFacebookReelsPage: Boolean = false
     )
 
     private fun scanReelNodes(
@@ -154,6 +155,7 @@ object FacebookWindowDetector {
         val queue = ArrayDeque<NodeVisit>()
         val messengerReelActions = mutableSetOf<MessengerReelLimitRule.ReelEngagementAction>()
         var hasMessengerReelsTitle = false
+        var hasMessengerTabLabel = false
         var hasFacebookHost = false
         var isReelFeed = false
         var hasSharedReelLink = false
@@ -187,6 +189,8 @@ object FacebookWindowDetector {
                             FacebookUrlMatcher.isFacebookUrlText(description)
                         hasMessengerReelsTitle = hasMessengerReelsTitle ||
                             MessengerReelLimitRule.isMessengerReelsTitleMarker(text, description)
+                        hasMessengerTabLabel = hasMessengerTabLabel ||
+                            MessengerReelLimitRule.isMessengerCustomTabLabel(text, description)
                         MessengerReelLimitRule.messengerReelEngagementAction(description, viewId)
                             ?.let(messengerReelActions::add)
                     }
@@ -215,11 +219,14 @@ object FacebookWindowDetector {
         )
         val isMessengerFacebookReelsPage = MessengerReelLimitRule.isMessengerFacebookReelsPage(
             hasFacebookHost = hasFacebookHost,
-            hasReelsTitle = hasMessengerReelsTitle
+            hasMessengerTabLabel = hasMessengerTabLabel,
+            hasReelsTitle = hasMessengerReelsTitle,
+            engagementActionCount = messengerReelActions.size
         )
         return ReelScanResult(
             isReelFeed || isMessengerReelViewer || isMessengerFacebookReelsPage,
-            hasSharedReelLink
+            hasSharedReelLink,
+            isMessengerFacebookReelsPage
         )
     }
 
@@ -242,8 +249,12 @@ object FacebookWindowDetector {
             if (pkg in FacebookUrlMatcher.messengerPackages) {
                 val reelScan = scanReelNodes(root, isMessengerApp = true)
                 return FacebookDetectionResult(
-                    detected = false,
-                    sourceLabel = "Messenger",
+                    detected = reelScan.isMessengerFacebookReelsPage,
+                    sourceLabel = if (reelScan.isMessengerFacebookReelsPage) {
+                        "Messenger Reels"
+                    } else {
+                        "Messenger"
+                    },
                     packageName = pkg,
                     isReelFeed = reelScan.isReelFeed,
                     hasMessengerSharedReelLink = reelScan.hasSharedReelLink || reelScan.isReelFeed,
