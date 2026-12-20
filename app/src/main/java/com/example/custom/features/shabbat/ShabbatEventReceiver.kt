@@ -60,8 +60,8 @@ class ShabbatEventReceiver : BroadcastReceiver() {
             }
 
             ACTION_SHABBAT_EXIT -> {
-                val cfg = ShabbatRepository.load(appContext)
-                if (!cfg.enabled) return
+                // No enabled check: disabling the feature mid-Shabbat must
+                // still restore the device settings the session changed.
                 val pendingResult = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {

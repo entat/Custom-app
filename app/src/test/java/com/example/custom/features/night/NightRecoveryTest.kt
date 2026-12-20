@@ -1,5 +1,7 @@
 package com.example.custom.features.night
 
+import com.example.custom.core.plugin.ReconcileAction
+
 import java.util.Calendar
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
@@ -59,5 +61,36 @@ class NightRecoveryTest {
         assertTrue(NightAppClassifier.isAlwaysSystemSafe("com.android.systemui", "test"))
         assertTrue(NightAppClassifier.isAlwaysSystemSafe("vendor.settings", "test", setOf("vendor.settings")))
         assertTrue(NightAppClassifier.isAlwaysSystemSafe("test", "test"))
+    }
+
+    @Test fun reconcileConvergesSessionWithWindow() {
+        // Booted at 02:00 with no session: enter.
+        assertEquals(
+            ReconcileAction.ENTER,
+            nightReconcileAction(enabled = true, sessionActive = false, shouldRun = true)
+        )
+        // Booted at 07:00 with a session still marked active: exit/restore.
+        assertEquals(
+            ReconcileAction.EXIT,
+            nightReconcileAction(enabled = true, sessionActive = true, shouldRun = false)
+        )
+        // Disabled mid-night: exit even though still inside the window.
+        assertEquals(
+            ReconcileAction.EXIT,
+            nightReconcileAction(enabled = false, sessionActive = true, shouldRun = true)
+        )
+        // Reboot inside the window: re-apply without overwriting snapshot.
+        assertEquals(
+            ReconcileAction.REAPPLY,
+            nightReconcileAction(enabled = true, sessionActive = true, shouldRun = true)
+        )
+        assertEquals(
+            ReconcileAction.NONE,
+            nightReconcileAction(enabled = true, sessionActive = false, shouldRun = false)
+        )
+        assertEquals(
+            ReconcileAction.NONE,
+            nightReconcileAction(enabled = false, sessionActive = false, shouldRun = false)
+        )
     }
 }
