@@ -1,6 +1,10 @@
 package com.example.custom.features.night
 
 import android.content.Context
+import com.example.custom.core.plugin.ReconcileAction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +24,14 @@ data class NightModeConfig(
     val lastBlockedLabel: String = "",
     val lastActionSummary: String = "",
     val testUntilElapsedMillis: Long = 0L,
-    val releasedUntilMillis: Long = 0L
+    val releasedUntilMillis: Long = 0L,
+    /** Grayscale state before this session changed it, if it did. */
+    val prevGrayscaleEnabled: Boolean? = null,
+    val prevGrayscaleMode: Int? = null,
+    /** Interruption filter before this session changed it, if it did. */
+    val prevZenMode: Int? = null,
+    /** Device settings this session actually changed and must restore. */
+    val appliedSettings: Set<String> = emptySet()
 ) {
     fun isCurrentlyNightWindow(calendar: Calendar = Calendar.getInstance()): Boolean {
         val currentMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
@@ -74,6 +85,10 @@ object NightModeRepository {
     private const val KEY_LAST_BLOCKED = "last_blocked"
     private const val KEY_LAST_SUMMARY = "last_summary"
     private const val KEY_RELEASED_UNTIL = "released_until"
+    private const val KEY_PREV_GRAYSCALE = "prev_grayscale"
+    private const val KEY_PREV_GRAYSCALE_MODE = "prev_grayscale_mode"
+    private const val KEY_PREV_ZEN = "prev_zen"
+    private const val KEY_APPLIED_SETTINGS = "applied_settings"
     private const val TEST_DURATION_MS = 2 * 60_000L
     private var testUntilElapsedMillis = 0L
 
@@ -97,17 +112,25 @@ object NightModeRepository {
             lastBlockedLabel = p.getString(KEY_LAST_BLOCKED, "").orEmpty(),
             lastActionSummary = p.getString(KEY_LAST_SUMMARY, "").orEmpty(),
             testUntilElapsedMillis = testUntilElapsedMillis,
-            releasedUntilMillis = p.getLong(KEY_RELEASED_UNTIL, 0L)
+            releasedUntilMillis = p.getLong(KEY_RELEASED_UNTIL, 0L),
+            prevGrayscaleEnabled = if (p.contains(KEY_PREV_GRAYSCALE)) p.getBoolean(KEY_PREV_GRAYSCALE, false) else null,
+            prevGrayscaleMode = if (p.contains(KEY_PREV_GRAYSCALE_MODE)) p.getInt(KEY_PREV_GRAYSCALE_MODE, 0) else null,
+            prevZenMode = if (p.contains(KEY_PREV_ZEN)) p.getInt(KEY_PREV_ZEN, 0) else null,
+            appliedSettings = p.getStringSet(KEY_APPLIED_SETTINGS, emptySet())?.toSet().orEmpty()
         )
         _state.value = cfg
         return cfg
     }
 
     @Synchronized
-    fun update(context: Context, transform: (NightModeConfig) -> NightModeConfig): NightModeConfig {
+    fun update(
+        context: Context,
+        commit: Boolean = false,
+        transform: (NightModeConfig) -> NightModeConfig
+    ): NightModeConfig {
         val current = load(context)
         val next = transform(current)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ENABLED, next.enabled)
             .putInt(KEY_START_MIN, next.startMinutesOfDay)
@@ -121,8 +144,30 @@ object NightModeRepository {
             .putString(KEY_LAST_BLOCKED, next.lastBlockedLabel)
             .putString(KEY_LAST_SUMMARY, next.lastActionSummary)
             .putLong(KEY_RELEASED_UNTIL, next.releasedUntilMillis)
-            .apply()
+        if (next.prevGrayscaleEnabled != null) editor.putBoolean(KEY_PREV_GRAYSCALE, next.prevGrayscaleEnabled) else editor.remove(KEY_PREV_GRAYSCALE)
+        if (next.prevGrayscaleMode != null) editor.putInt(KEY_PREV_GRAYSCALE_MODE, next.prevGrayscaleMode) else editor.remove(KEY_PREV_GRAYSCALE_MODE)
+        if (next.prevZenMode != null) editor.putInt(KEY_PREV_ZEN, next.prevZenMode) else editor.remove(KEY_PREV_ZEN)
+        editor.putStringSet(KEY_APPLIED_SETTINGS, next.appliedSettings)
+        // Snapshot/restore writes use commit() so a crash or reboot right
+        // after changing device settings cannot lose the restore values.
+        if (commit) editor.commit() else editor.apply()
         _state.value = next
+        // Any change that can move the window or the desired device state
+        // reconciles immediately, whichever caller made it. This is what
+        // makes disabling the feature mid-night restore grayscale/DND, and
+        // enabling it inside the window enter right away.
+        val reconcileRelevant = current.enabled != next.enabled ||
+            current.startMinutesOfDay != next.startMinutesOfDay ||
+            current.endMinutesOfDay != next.endMinutesOfDay ||
+            current.forceStopWithShizuku != next.forceStopWithShizuku ||
+            current.enableGrayscaleAtNight != next.enableGrayscaleAtNight ||
+            current.enableDndAtNight != next.enableDndAtNight
+        if (reconcileRelevant) {
+            val appContext = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                NightModeController.reconcile(appContext)
+            }
+        }
         return next
     }
 
@@ -178,3 +223,20 @@ object NightModeRepository {
 internal fun canStartNightTest(enabled: Boolean, alreadyTesting: Boolean, scheduledNow: Boolean,
     untilScheduleStart: Long, duration: Long): Boolean =
     enabled && !alreadyTesting && !scheduledNow && untilScheduleStart > duration
+
+/**
+ * Decides how night mode should converge after boot, a clock change, an app
+ * start, or a settings change. [shouldRun] already accounts for the enabled
+ * flag and a user release, so a running session outside the window (or after
+ * the feature was disabled) always exits and restores device settings.
+ */
+internal fun nightReconcileAction(
+    enabled: Boolean,
+    sessionActive: Boolean,
+    shouldRun: Boolean
+): ReconcileAction = when {
+    sessionActive && (!enabled || !shouldRun) -> ReconcileAction.EXIT
+    sessionActive && shouldRun -> ReconcileAction.REAPPLY
+    !sessionActive && enabled && shouldRun -> ReconcileAction.ENTER
+    else -> ReconcileAction.NONE
+}

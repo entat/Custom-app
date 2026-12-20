@@ -40,8 +40,8 @@ class NightEventReceiver : BroadcastReceiver() {
             }
 
             ACTION_NIGHT_END -> {
-                val cfg = NightModeRepository.load(appContext)
-                if (!cfg.enabled) return
+                // No enabled check: disabling the feature mid-night must
+                // still restore grayscale/DND.
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {

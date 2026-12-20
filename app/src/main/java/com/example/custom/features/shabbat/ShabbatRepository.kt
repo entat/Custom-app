@@ -4,6 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 data class ShabbatConfig(
     val enabled: Boolean = true,
@@ -31,6 +34,10 @@ data class ShabbatConfig(
     val prevBatterySaverEnabled: Boolean? = null,
     val prevAutoSyncEnabled: Boolean? = null,
     val prevZenMode: Int? = null,
+    /** Device settings this session actually changed and must restore. */
+    val appliedSettings: Set<String> = emptySet(),
+    /** Exit time of the window this session belongs to, 0 if manual/unknown. */
+    val activeWindowExitMillis: Long = 0L,
     val lastActionSummary: String = ""
 )
 
@@ -63,6 +70,8 @@ object ShabbatRepository {
     private const val KEY_PREV_BS = "prev_bs"
     private const val KEY_PREV_SYNC = "prev_sync"
     private const val KEY_PREV_ZEN = "prev_zen"
+    private const val KEY_APPLIED_SETTINGS = "applied_settings"
+    private const val KEY_ACTIVE_WINDOW_EXIT = "active_window_exit"
     private const val KEY_LAST_SUMMARY = "last_summary"
 
     private val _state = MutableStateFlow(ShabbatConfig())
@@ -101,6 +110,8 @@ object ShabbatRepository {
             prevBatterySaverEnabled = if (p.contains(KEY_PREV_BS)) p.getBoolean(KEY_PREV_BS, false) else null,
             prevAutoSyncEnabled = if (p.contains(KEY_PREV_SYNC)) p.getBoolean(KEY_PREV_SYNC, true) else null,
             prevZenMode = if (p.contains(KEY_PREV_ZEN)) p.getInt(KEY_PREV_ZEN, 0) else null,
+            appliedSettings = p.getStringSet(KEY_APPLIED_SETTINGS, emptySet())?.toSet().orEmpty(),
+            activeWindowExitMillis = p.getLong(KEY_ACTIVE_WINDOW_EXIT, 0L),
             lastActionSummary = p.getString(KEY_LAST_SUMMARY, "").orEmpty()
         )
         _state.value = config
@@ -108,7 +119,11 @@ object ShabbatRepository {
     }
 
     @Synchronized
-    fun update(context: Context, transform: (ShabbatConfig) -> ShabbatConfig): ShabbatConfig {
+    fun update(
+        context: Context,
+        commit: Boolean = false,
+        transform: (ShabbatConfig) -> ShabbatConfig
+    ): ShabbatConfig {
         val current = load(context)
         val next = transform(current)
         val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
@@ -144,9 +159,34 @@ object ShabbatRepository {
         if (next.prevAutoSyncEnabled != null) editor.putBoolean(KEY_PREV_SYNC, next.prevAutoSyncEnabled) else editor.remove(KEY_PREV_SYNC)
         if (next.prevZenMode != null) editor.putInt(KEY_PREV_ZEN, next.prevZenMode) else editor.remove(KEY_PREV_ZEN)
         editor.putString(KEY_LAST_SUMMARY, next.lastActionSummary)
-        editor.apply()
+        editor.putStringSet(KEY_APPLIED_SETTINGS, next.appliedSettings)
+        editor.putLong(KEY_ACTIVE_WINDOW_EXIT, next.activeWindowExitMillis)
+        // Snapshot/restore writes use commit() so a crash or reboot right
+        // after changing device settings cannot lose the restore values.
+        if (commit) editor.commit() else editor.apply()
 
         _state.value = next
+        // Any change that can move the window or the desired device state
+        // reconciles immediately, whichever caller made it. This is what
+        // makes disabling the feature mid-Shabbat restore settings, and
+        // enabling it inside the window enter right away.
+        val reconcileRelevant = current.enabled != next.enabled ||
+            current.toggleWifi != next.toggleWifi ||
+            current.toggleBluetooth != next.toggleBluetooth ||
+            current.toggleLocation != next.toggleLocation ||
+            current.toggleBatterySaver != next.toggleBatterySaver ||
+            current.toggleDoNotDisturb != next.toggleDoNotDisturb ||
+            current.toggleAutoSync != next.toggleAutoSync ||
+            current.tzeitAngle != next.tzeitAngle ||
+            current.sunsetOffsetMinutes != next.sunsetOffsetMinutes ||
+            current.latitude != next.latitude ||
+            current.longitude != next.longitude
+        if (reconcileRelevant) {
+            val appContext = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                ShabbatDeviceController.reconcile(appContext)
+            }
+        }
         return next
     }
 }
